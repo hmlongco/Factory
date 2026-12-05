@@ -199,7 +199,7 @@ See the section on *The Factory Wins* in <doc:Modifiers> for more information on
 
 ## Default Registration Warning
 
-Factory allows you to be warned if the default registration has **not** been overridden in preview or test or other contexts.
+Added in 3.6, Factory now allows you to be warned if the default registration has **not** been overridden in preview or test or other contexts.
 
 ```swift
 var analyticsService: Factory<AnalyticsService> {
@@ -207,4 +207,4 @@ var analyticsService: Factory<AnalyticsService> {
         .defaultRegistrationWarning(in: .test)
 }
 ```
-This is helpful in situations where a service should overridden and the default should never be called.
+This is helpful in situations when a service should *always* be overridden in a given context.
