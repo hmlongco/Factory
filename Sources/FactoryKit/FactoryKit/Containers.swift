@@ -326,6 +326,12 @@ public final nonisolated class ContainerManager: @unchecked Sendable {
         set { globalVariableLock.withLock { state.hasGraphScope = newValue } }
     }
 
+    /// Public access to logging facility for ALL containers.
+    public var logger: (String) -> Void {
+        get { globalVariableLock.withLock { globalLogger ?? { _ in } } }
+        set { globalVariableLock.withLock { globalLogger = newValue } }
+    }
+
     #if DEBUG
     /// Public variable exposing dependency chain test maximum
     public var circularDependencyTesting: Bool {
@@ -343,12 +349,6 @@ public final nonisolated class ContainerManager: @unchecked Sendable {
     public var trace: Bool {
         get { globalVariableLock.withLock { globalTraceFlag } }
         set { globalVariableLock.withLock { globalTraceFlag = newValue } }
-    }
-
-    /// Public access to logging facility in debug mode for ALL containers.
-    public var logger: (String) -> Void {
-        get { globalVariableLock.withLock { globalLogger } }
-        set { globalVariableLock.withLock { globalLogger = newValue } }
     }
 
     internal func isEmpty(_ options: FactoryResetOptions) -> Bool {

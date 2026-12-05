@@ -29,11 +29,17 @@
 /// Internal key used for Resolver mode
 internal let globalResolverKey: StaticString = "*"
 
+/// Global logging endpoint
+#if DEBUG
+nonisolated(unsafe) internal var globalLogger: ((String) -> Void)? = { print($0) }
+#else
+nonisolated(unsafe) internal var globalLogger: ((String) -> Void)? = nil
+#endif
+
 #if DEBUG
 /// Internal variables used for debugging
 nonisolated(unsafe) internal var globalCircularDependencyTesting = true
 nonisolated(unsafe) internal var globalCircularDependencyKeys: Set<RecursiveKey> = []
-nonisolated(unsafe) internal var globalLogger: (String) -> Void = { print($0) }
 nonisolated(unsafe) internal var globalTraceFlag: Bool = false
 nonisolated(unsafe) internal var globalTraceResolutions: [String] = []
 nonisolated(unsafe) internal var globalTraceDepth: Int = 0

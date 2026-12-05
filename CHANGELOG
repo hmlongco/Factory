@@ -1,5 +1,9 @@
 # Factory Changelog
 
+### 3.6.1
+
+* Fix: 3.6.0 does not build under Release configuration since globalLogger is only available in DEBUG mode
+
 ### 3.6.0
 
 * Adds a `.defaultRegistrationWarning(in: .preview, .test, [etc])` modifier that warns if a default registration is not overridden in a given context

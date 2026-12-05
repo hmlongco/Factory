@@ -107,7 +107,8 @@ public nonisolated struct FactoryRegistration<P,T> {
             if let warnings = options?.warnings {
                 current = { p in
                     for context in warnings where FactoryContext.current.isEnabled(context) {
-                        globalLogger("FACTORY: Default registration warning for \(type(of: container)).\(key.key)<\(T.self)>.")
+                        let message = "FACTORY: Default registration warning for \(type(of: container)).\(key.key)<\(T.self)>."
+                        globalLogger?(message)
                     }
                     return factory(p)
                 }
@@ -127,7 +128,7 @@ public nonisolated struct FactoryRegistration<P,T> {
         let recursiveKey = RecursiveKey(container: container, key: key)
 
         if globalCircularDependencyTesting, globalCircularDependencyKeys.insert(recursiveKey).0 == false {
-            globalTraceResolutions.forEach { globalLogger($0) }
+            globalTraceResolutions.forEach { globalLogger?($0) }
             let message = "FACTORY: Circular dependency on \(type(of: container)).\(key.key)"
             resetAndTriggerFatalError(message, #file, #line)
         }
@@ -159,7 +160,7 @@ public nonisolated struct FactoryRegistration<P,T> {
             let entry = globalTraceResolutions[traceIndex]
             globalTraceResolutions[traceIndex] = "\(entry) = \(instantiated ? traceNewType : "C"):\(address) \(type)"
             if traceLevel == 0 {
-                globalTraceResolutions.forEach { globalLogger($0) }
+                globalTraceResolutions.forEach { globalLogger?($0) }
                 globalTraceResolutions = []
             }
             globalTraceDepth -= 1
@@ -222,9 +223,7 @@ extension FactoryRegistration {
             manager.options[key] = FactoryOptions(scope: scope)
         }
         if scope === Scope.graph && manager.state.hasGraphScope == false {
-            #if DEBUG
-            globalLogger("FACTORY: Graph scope requested on container where graphScopeEnabled was false. Results indeterminate.")
-            #endif
+            globalLogger?("FACTORY: Graph scope requested on container where graphScopeEnabled was false. Results indeterminate.")
             manager.state.hasGraphScope = true
         }
     }
