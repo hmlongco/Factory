@@ -18,6 +18,7 @@ extension Container {
 
     @MainActor var simpleService: Factory<SimpleService> {
         Factory(self) { SimpleService() }
+            .defaultRegistrationWarning(in: .preview, .test)
     }
 
     @MainActor var simpleService2: Factory<SimpleService> {
@@ -49,8 +50,13 @@ extension Container {
 }
 
 extension SharedContainer {
-    @MainActor var myServiceType: Factory<MyServiceType> { self { MyService() } }
-    @MainActor var sharedService: Factory<MyServiceType> { self { MyService() }.shared }
+    @MainActor var myServiceType: Factory<MyServiceType> {
+        self { MyService() }
+    }
+    @MainActor var sharedService: Factory<MyServiceType> {
+        self { MyService() }
+            .shared
+    }
 }
 
 final class DemoContainer: ObservableObject, SharedContainer {
@@ -165,6 +171,13 @@ extension Container {
     }
 }
 
+extension Container {
+    // Demo using code that must be overridden if used in a preview or test. Failure to do so will generate a warning.
+    @MainActor var productionServiceType: Factory<MyServiceType> {
+        self { MyService() }
+            .defaultRegistrationWarning(in: .preview, .test)
+    }
+}
 
 //extension Container {
 //    @DefineFactory({ MyService() }, scope: .unique)

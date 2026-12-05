@@ -252,6 +252,23 @@ extension FactoryModifying {
         context(.device, factory: factory)
     }
 
+    /// Issues a warning if default factory registration is not overridden when executing in a given context.
+    /// ```swift
+    /// var analyticsService: Factory<AnalyticsService> {
+    ///    self { DefaultAnalyticsService() }
+    ///        .defaultRegistrationWarning(in: .preview, .test)
+    /// }
+    /// ```
+    /// Above warns if default registration for `DefaultAnalyticsService` is created in a Preview or Test context.
+    ///
+    /// `FACTORY: Default registration warning for Container.analyticsService<DefaultAnalyticsService>`
+    @discardableResult
+    public func defaultRegistrationWarning(in contexts: FactoryContextType...) -> Self {
+        registration.options { options in
+            options.warnings = contexts
+        }
+        return self
+    }
 }
 
 // FactoryModifying Once Functionality

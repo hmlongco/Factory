@@ -78,6 +78,32 @@ public struct FactoryContext {
     /// Proxy check for application running in DEBUG mode.
     public var isDebug: Bool = false
     #endif
+
+    /// Returns true if the given context type is active in this context.
+    ///
+    /// For `.args`, returns true if any of the arguments is present.
+    public func isEnabled(_ context: FactoryContextType) -> Bool {
+        switch context {
+        case .arg(let arg):
+            return hasArgument(arg)
+        case .args(let args):
+            return args.contains(where: hasArgument)
+        case .preview:
+            return isPreview
+        case .test:
+            return isTest
+        case .debug:
+            return isDebug
+        case .simulator:
+            return isSimulator
+        case .device:
+            return !isSimulator
+        }
+    }
+
+    private func hasArgument(_ arg: String) -> Bool {
+        arguments.contains(arg) || runtimeArguments.values.contains(arg)
+    }
 }
 
 extension FactoryContext {
@@ -95,4 +121,3 @@ extension FactoryContext {
         FactoryContext.current.runtimeArguments.removeValue(forKey: key)
     }
 }
-

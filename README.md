@@ -5,7 +5,7 @@
 
 A modern approach to Container-Based Dependency Injection for Swift and SwiftUI.
 
-## Factory Version 3.5.3
+## Factory Version 3.6.0
 
 Factory is strongly influenced by SwiftUI, and in my opinion is highly suited for that environment. Factory is...
 
@@ -124,17 +124,16 @@ struct ContentView: View {
         Text(viewModel.text)
     }
 }
+
+extension Container {
+    var contentViewModel: Factory<ContentViewModel> {
+        self { ContentViewModel(container: self) }
+    }
+}
 ```
+This is especially useful in macOS applications and in iPad and iOS Duo apps that want to support Split Views and allow for multiple instances of the same app to run simultaneously.
 
 See [Scenes](https://hmlongco.github.io/Factory/documentation/factorykit/scenes) for more examples.
-
-Finally, Factory also has a set of global dependency resolution functions. These global functions can easily be replaced should you want to minimize your codebase's apparent dependency on Factory.
-```swift
-final class NetworkService {
-    let preferences: Preferences = dependency(\.preferences)
-    lazy var service: Service = dependency(\.service, parameter: Mode.secret)
-    ...
-}
 ```
 
 The bottom line is that Factory is *extremely* flexible and it doesn't tie you down to a specific dependency injection pattern or technique.
@@ -301,13 +300,19 @@ One powerful feature unique to Factory is contexts. Let's say that for logistica
 Easy. Just register an override for that particular context.
 
 ```swift
-container.analytics.onDebug { 
-    StubAnalyticsEngine()
-}
+self { DefaultAnalyticsService() }
+    .onDebug { StubAnalyticsEngine() }
 ```
 There are other contexts for unit testing, for SwiftUI previews, and even when running **UITests** both in the simulator or when running an app on services like BrowserStack.
 
-For a complete list, go to [Contexts](https://hmlongco.github.io/Factory/documentation/factorykit/contexts).
+Flipping things around, you can also be warned if the default registration has **not** been overridden in preview or test environments.
+
+```swift
+self { DefaultAnalyticsService() }
+    .defaultRegistrationWarning(in: .test)
+```
+
+For a complete list and more examples, go to [Contexts](https://hmlongco.github.io/Factory/documentation/factorykit/contexts).
 
 ## Debugging
 

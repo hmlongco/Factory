@@ -103,7 +103,17 @@ public nonisolated struct FactoryRegistration<P,T> {
             #if DEBUG
             traceNewType = "F" // Factory { ... }
             #endif
-            current = factory
+
+            if let warnings = options?.warnings {
+                current = { p in
+                    for context in warnings where FactoryContext.current.isEnabled(context) {
+                        globalLogger("FACTORY: Default registration warning for \(type(of: container)).\(key.key)<\(T.self)>.")
+                    }
+                    return factory(p)
+                }
+            } else {
+                current = factory
+            }
         }
 
         #if DEBUG
@@ -336,6 +346,8 @@ internal struct FactoryOptions {
     var argumentContexts: [String:AnyFactory]?
     /// Contexts
     var contexts: [String:AnyFactory]?
+    /// Context warnings
+    var warnings: [FactoryContextType]?
     /// Decorator will be passed fully constructed instance for further configuration.
     var decorator: Any?
     /// Once flag for options

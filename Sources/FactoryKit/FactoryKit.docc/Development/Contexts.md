@@ -196,3 +196,15 @@ Container.shared.myService
 > Warning: With `reset` make sure you specify that you only want to clear the scope. Calling `reset` without a parameter clears everything, including contexts like the one you just set! 
 
 See the section on *The Factory Wins* in <doc:Modifiers> for more information on this and other scenarios.
+
+## Default Registration Warning
+
+Factory allows you to be warned if the default registration has **not** been overridden in preview or test or other contexts.
+
+```swift
+var analyticsService: Factory<AnalyticsService> {
+    self { DefaultAnalyticsService() }
+        .defaultRegistrationWarning(in: .test)
+}
+```
+This is helpful in situations where a service should overridden and the default should never be called.

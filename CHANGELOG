@@ -1,5 +1,9 @@
 # Factory Changelog
 
+### 3.6.0
+
+* Adds a `.defaultRegistrationWarning(in: .preview, .test, [etc])` modifier that warns if a default registration is not overridden in a given context
+
 ### 3.5.3
 
 * Use FoundationEssentials on Linux and Android #391
