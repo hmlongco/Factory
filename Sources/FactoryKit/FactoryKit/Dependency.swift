@@ -1,5 +1,5 @@
 //
-// Resolutions.swift
+// Dependency.swift
 //
 // GitHub Repo and Documentation: https://github.com/hmlongco/Factory
 //

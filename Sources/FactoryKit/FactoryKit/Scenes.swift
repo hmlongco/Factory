@@ -177,7 +177,7 @@ extension View {
 }
 
 @available(iOS 14.0, macOS 11.0, tvOS 14.0, watchOS 7.0, *)
-private struct SceneContainerModifier<C: SharedContainer>: ViewModifier {
+internal struct SceneContainerModifier<C: SharedContainer>: ViewModifier {
 
     @Environment(\.sceneContainers) private var environmentContainers: SceneContainers
 

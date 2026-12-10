@@ -159,6 +159,16 @@ final class FactoryContextTests: XCTestCase {
         XCTAssertEqual(service2.name, "FACTORY")
     }
 
+    func testUnmatchedRuntimeArgument() {
+        FactoryContext.current.isPreview = false
+        FactoryContext.current.isTest = false
+        FactoryContext.setArg("ARG3", forKey: "CUSTOM")
+        let service1 = Container.shared.externalContextService()
+        XCTAssertEqual(service1.name, "REGISTERED")
+        let service2 = Container.shared.argsContextService()
+        XCTAssertEqual(service2.name, "FACTORY")
+    }
+
     func testUnmatchedArgument() {
         FactoryContext.current.arguments = ["ARG3"]
         FactoryContext.current.isPreview = false
@@ -281,6 +291,57 @@ final class FactoryContextTests: XCTestCase {
             .onDebug { ContextService(name: "CHANGED") }
             .resolve()
         XCTAssertEqual(service2.name, "CHANGED")
+    }
+
+    func testTestDetectionViaEnvironmentVariable() {
+        let name = "XCTestConfigurationFilePath"
+        let old = getenv(name).map { String(cString: $0) }
+        setenv(name, "/tmp/FactoryContextTests", 1)
+        defer {
+            if let old { setenv(name, old, 1) } else { unsetenv(name) }
+        }
+        XCTAssertTrue(FactoryContext().isTest)
+    }
+
+    func testIsEnabledFlags() {
+        FactoryContext.current.isPreview = true
+        FactoryContext.current.isTest = false
+        FactoryContext.current.isDebug = true
+        FactoryContext.current.isSimulator = true
+        XCTAssertTrue(FactoryContext.current.isEnabled(.preview))
+        XCTAssertFalse(FactoryContext.current.isEnabled(.test))
+        XCTAssertTrue(FactoryContext.current.isEnabled(.debug))
+        XCTAssertTrue(FactoryContext.current.isEnabled(.simulator))
+        XCTAssertFalse(FactoryContext.current.isEnabled(.device))
+
+        FactoryContext.current.isPreview = false
+        FactoryContext.current.isTest = true
+        FactoryContext.current.isDebug = false
+        FactoryContext.current.isSimulator = false
+        XCTAssertFalse(FactoryContext.current.isEnabled(.preview))
+        XCTAssertTrue(FactoryContext.current.isEnabled(.test))
+        XCTAssertFalse(FactoryContext.current.isEnabled(.debug))
+        XCTAssertFalse(FactoryContext.current.isEnabled(.simulator))
+        XCTAssertTrue(FactoryContext.current.isEnabled(.device))
+    }
+
+    func testIsEnabledArguments() {
+        FactoryContext.current.arguments = ["ARG1"]
+        XCTAssertTrue(FactoryContext.current.isEnabled(.arg("ARG1")))
+        XCTAssertFalse(FactoryContext.current.isEnabled(.arg("ARG2")))
+        XCTAssertTrue(FactoryContext.current.isEnabled(.args(["ARG2", "ARG1"])))
+        XCTAssertFalse(FactoryContext.current.isEnabled(.args(["ARG2", "ARG3"])))
+        XCTAssertFalse(FactoryContext.current.isEnabled(.args([])))
+    }
+
+    func testIsEnabledRuntimeArguments() {
+        FactoryContext.current.arguments = []
+        XCTAssertFalse(FactoryContext.current.isEnabled(.arg("ARG2")))
+        FactoryContext.setArg("ARG2", forKey: "CUSTOM")
+        XCTAssertTrue(FactoryContext.current.isEnabled(.arg("ARG2")))
+        XCTAssertTrue(FactoryContext.current.isEnabled(.args(["ARG1", "ARG2"])))
+        FactoryContext.removeArg(forKey: "CUSTOM")
+        XCTAssertFalse(FactoryContext.current.isEnabled(.arg("ARG2")))
     }
 
     func testOverrideTestContext() {

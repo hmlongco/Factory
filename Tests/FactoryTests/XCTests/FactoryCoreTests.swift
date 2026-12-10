@@ -143,6 +143,14 @@ final class FactoryCoreTests: XCTestCase {
 
     }
 
+    func testResetContextAndRegistrationWithoutOptions() {
+        // factories that have never been configured have no options to clear
+        Container.shared.myServiceType.reset(.context)
+        Container.shared.mockService.reset(.registration)
+        XCTAssertEqual(Container.shared.myServiceType().text(), "MyService")
+        XCTAssertEqual(Container.shared.mockService().text(), "MockService")
+    }
+
     func testFactoryDecorators() {
         XCTAssertEqual(CustomContainer.shared.count, 0)
         let _ = CustomContainer.shared.decorated()
@@ -301,7 +309,100 @@ final class FactoryCoreTests: XCTestCase {
         Container.shared.manager.graphScopeEnabled = false
     }
 
+    func testDefaultRegistrationWarning() {
+        let saved = FactoryContext.current
+        let savedLogger = Container.shared.manager.logger
+        defer {
+            FactoryContext.current = saved
+            Container.shared.manager.logger = savedLogger
+        }
+        var log: [String] = []
+        Container.shared.manager.logger = { log.append($0) }
+
+        // default registration in a warned context logs once per enabled context
+        FactoryContext.current.isPreview = false
+        FactoryContext.current.isTest = true
+        _ = Container.shared.warningService()
+        XCTAssertEqual(log.count, 1)
+        XCTAssertTrue(log.first?.contains("Default registration warning") == true)
+        XCTAssertTrue(log.first?.contains("warningService") == true)
+        XCTAssertTrue(log.first?.contains("MyServiceType") == true)
+
+        // multiple enabled contexts log multiple warnings
+        log.removeAll()
+        FactoryContext.current.isPreview = true
+        _ = Container.shared.warningService()
+        XCTAssertEqual(log.count, 2)
+
+        // context not enabled, no warning
+        log.removeAll()
+        FactoryContext.current.isPreview = false
+        FactoryContext.current.isTest = false
+        _ = Container.shared.warningService()
+        XCTAssertTrue(log.isEmpty)
+    }
+
+    func testDefaultRegistrationWarningNotIssuedWhenOverridden() {
+        let saved = FactoryContext.current
+        let savedLogger = Container.shared.manager.logger
+        defer {
+            FactoryContext.current = saved
+            Container.shared.manager.logger = savedLogger
+        }
+        var log: [String] = []
+        Container.shared.manager.logger = { log.append($0) }
+        FactoryContext.current.isPreview = false
+        FactoryContext.current.isTest = true
+
+        // explicit registration
+        Container.shared.warningService.register { MockService() }
+        XCTAssertEqual(Container.shared.warningService().text(), "MockService")
+        XCTAssertTrue(log.isEmpty)
+
+        // context registration
+        Container.shared.warningService.reset()
+        Container.shared.warningService.onTest { MockService() }
+        XCTAssertEqual(Container.shared.warningService().text(), "MockService")
+        XCTAssertTrue(log.isEmpty)
+
+        // reset restores default behavior and the warning
+        Container.shared.warningService.reset()
+        XCTAssertEqual(Container.shared.warningService().text(), "MyService")
+        XCTAssertEqual(log.count, 1)
+    }
+
+    func testDefaultRegistrationWithoutWarningModifier() {
+        let saved = FactoryContext.current
+        let savedLogger = Container.shared.manager.logger
+        defer {
+            FactoryContext.current = saved
+            Container.shared.manager.logger = savedLogger
+        }
+        var log: [String] = []
+        Container.shared.manager.logger = { log.append($0) }
+        FactoryContext.current.isTest = true
+        _ = Container.shared.myServiceType()
+        XCTAssertTrue(log.isEmpty)
+        // coverage only
+        globalLogger = nil
+        XCTAssertNotNil(Container.shared.manager.logger)
+    }
+
 #if canImport(SwiftUI)
+    func testCallAsFunctionRegistration() {
+        XCTAssertEqual(Container.shared.myServiceType().text(), "MyService")
+        let view = Container.shared.myServiceType { MockService() }
+        XCTAssertTrue(type(of: view) == EmptyView.self)
+        XCTAssertEqual(Container.shared.myServiceType().text(), "MockService")
+    }
+
+    func testParameterCallAsFunctionRegistration() {
+        XCTAssertEqual(Container.shared.parameterService(1).value, 1)
+        let view = Container.shared.parameterService { ParameterService(value: $0 * 2) }
+        XCTAssertTrue(type(of: view) == EmptyView.self)
+        XCTAssertEqual(Container.shared.parameterService(21).value, 42)
+    }
+
     func testPreviewFunction() throws {
         let service1 = Container.shared.myServiceType()
         XCTAssertTrue(service1.text() == "MyService")
@@ -313,4 +414,11 @@ final class FactoryCoreTests: XCTestCase {
     }
 #endif
 
+}
+
+extension Container {
+    fileprivate var warningService: Factory<MyServiceType> {
+        self { MyService() }
+            .defaultRegistrationWarning(in: .preview, .test)
+    }
 }

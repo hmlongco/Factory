@@ -265,9 +265,6 @@ extension FactoryRegistration {
     /// any cached instances from the specified scope.
     /// - Parameter options: Reset option: .all, .registration, .scope, .none
     internal func reset(options: FactoryResetOptions) {
-        guard options != .none else {
-            return
-        }
         defer { container.manager.lock.unlock()  }
         container.manager.lock.lock()
         let manager = container.manager

@@ -35,7 +35,15 @@ Container.shared.manager.logger = {
     MyLogger.debug("Factory: \($0)")
 }
 ```
-Note this changes the logging behavior for *all* containers.
+
+If desired one could also translate logged warnings into errors.
+
+```swift
+    Container.shared.manager.logger = {
+        fatalError($0)
+    }
+```
+Note in both cases this changes the logging behavior for *all* containers.
 
 ## Circular Dependency Chain Detection
 

@@ -36,6 +36,12 @@ class Services4 {
     init() {}
 }
 
+class ServicesCached {
+    @Injected(\.cachedService) var injected
+    @LazyInjected(\.cachedService) var lazy
+    init() {}
+}
+
 class Services5 {
     @Injected(\.optionalService) var service
     init() {}
@@ -272,6 +278,88 @@ final class FactoryInjectionTests: XCTestCase {
         let newId2 = object.$service.resolve().id
         XCTAssertTrue(newId2 != newId)
     }
+
+    // MARK: projectedValue
+
+    func testInjectedProjectedValueSetter() throws {
+        let services = Services1()
+        let oldId = services.service.id
+        services.$service = Injected(\.myServiceType)
+        XCTAssertNotEqual(services.service.id, oldId)
+    }
+
+    func testLazyInjectedProjectedValueSetter() throws {
+        let services = Services2()
+        let oldId = services.service.id
+        services.$service = LazyInjected(\.myServiceType)
+        XCTAssertNil(services.$service.resolvedOrNil())
+        XCTAssertNotEqual(services.service.id, oldId)
+    }
+
+    func testWeakLazyInjectedProjectedValueSetter() throws {
+        let strongReference: MyServiceType = Container.shared.sharedService()
+        let services = Services3()
+        XCTAssertEqual(services.service?.id, strongReference.id)
+        services.$service = WeakLazyInjected(\.sharedService)
+        XCTAssertNil(services.$service.resolvedOrNil())
+        XCTAssertEqual(services.service?.id, strongReference.id)
+    }
+
+    func testInjectedProjectedFactoryAndResolveReset() throws {
+        let services = ServicesCached()
+        let id = services.injected.id
+        XCTAssertNotNil(services.$injected.factory)
+        // resolve honors the cache, reset: clears it first
+        services.$injected.resolve()
+        XCTAssertEqual(services.injected.id, id)
+        services.$injected.resolve(reset: .scope)
+        XCTAssertNotEqual(services.injected.id, id)
+    }
+
+    func testLazyInjectedProjectedResolveReset() throws {
+        let services = ServicesCached()
+        let id = services.lazy.id
+        services.$lazy.resolve()
+        XCTAssertEqual(services.lazy.id, id)
+        services.$lazy.resolve(reset: .scope)
+        XCTAssertNotEqual(services.lazy.id, id)
+    }
+
+    func testDynamicInjectedProjectedValueIsFactory() throws {
+        let services = Services4()
+        let factory: Factory<MyServiceType> = services.$service
+        XCTAssertEqual(factory().text(), "MyService")
+        // registrations made through the projected factory affect the wrapper
+        services.$service.register { MockService() }
+        XCTAssertEqual(services.service.text(), "MockService")
+    }
+
+    #if canImport(SwiftUI)
+    @available(iOS 14, *)
+    @MainActor
+    func testInjectedObjectProjectedValueBindsToProperties() throws {
+        // Outside a view StateObject yields a new instance per access, so only the binding itself can be checked.
+        let i = InjectedObject(\.contentViewModel)
+        let binding = i.projectedValue.text
+        XCTAssertEqual(binding.wrappedValue, "Test")
+        binding.wrappedValue = "Changed"
+        XCTAssertEqual(binding.wrappedValue, "Changed")
+    }
+
+    @available(iOS 17, *)
+    @MainActor
+    func testInjectedObservableProjectedValueBindsToProperties() throws {
+        let i = InjectedObservable(\.contentObservableViewModel)
+        let binding = i.projectedValue.text
+        XCTAssertEqual(binding.wrappedValue, "Test")
+        binding.wrappedValue = "Changed"
+        XCTAssertEqual(i.wrappedValue.text, "Changed")
+        // setting the binding itself has no effect on the injected instance
+        let original = i.wrappedValue
+        i.projectedValue.wrappedValue = ContentObservableViewModel()
+        XCTAssertTrue(i.wrappedValue === original)
+    }
+    #endif
 
     #if canImport(SwiftUI)
     @available(iOS 14, *)

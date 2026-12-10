@@ -100,6 +100,36 @@ final class FactoryComponentTests: XCTestCase {
         XCTAssertTrue(cache.resolutionLocks.isEmpty)
     }
 
+    func testScopeTTLRecheckInsideResolutionLock() {
+        let cache = Scope.Cache()
+        let expected = UUID()
+        // Hold the key lock so the resolving thread blocks after its first (missed) cache check.
+        let keyLock = cache.resolutionLock(forKey: key1)
+        keyLock.lock()
+        let outcome = ResolutionOutcome()
+        let done = expectation(description: "resolved")
+        Thread.detachNewThread { [key1] in
+            outcome.result = Scope.cached.resolve(using: cache, key: key1, ttl: 60) {
+                outcome.factoryCalled = true
+                return UUID()
+            }
+            done.fulfill()
+        }
+        // The resolving thread bumps the lock count when it queues on the lock.
+        let deadline = Date().addingTimeInterval(5)
+        while keyLock.locks < 2 && Date() < deadline { usleep(1000) }
+        XCTAssertEqual(keyLock.locks, 2)
+        // Store a fresh value while it waits, then release it. Its second check should find it.
+        let box = StrongBox(scopeID: Scope.cached.scopeID, timestamp: Date().timeIntervalSinceReferenceDate, boxed: expected)
+        cache.set(value: box, forKey: key1)
+        keyLock.unlock()
+        wait(for: [done], timeout: 5)
+        cache.resolution(unlock: keyLock, forKey: key1)
+        XCTAssertEqual(outcome.result?.0, expected)
+        XCTAssertEqual(outcome.result?.1, false)
+        XCTAssertFalse(outcome.factoryCalled)
+    }
+
     func testFactoryKey() {
         // All should match
         XCTAssertEqual(key1, key1)
@@ -162,4 +192,9 @@ struct MyStaticScalar: ExpressibleByUnicodeScalarLiteral {
     init(unicodeScalarLiteral value: StaticString) {
         self.value = value
     }
+}
+
+private final class ResolutionOutcome: @unchecked Sendable {
+    var result: (UUID, Bool)?
+    var factoryCalled = false
 }

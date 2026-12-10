@@ -71,6 +71,38 @@ final class FactoryContainerTests: XCTestCase {
         XCTAssertTrue(service2.text() == "MockService")
     }
 
+    func testWithFunctionAsync() async throws {
+        // a transform that awaits selects the async overload, which returns the container
+        let container = await Container.shared { c in
+            await Task.yield()
+            c.myServiceType.register { MockService() }
+        }
+        XCTAssertTrue(container === Container.shared)
+        XCTAssertEqual(Container.shared.myServiceType().text(), "MockService")
+    }
+
+    func testWithFunctionOnCustomContainer() throws {
+        CustomContainer.shared { $0.test.register { MockServiceN(7) } }
+        XCTAssertEqual(CustomContainer.shared.test().text(), "MockService7")
+    }
+
+    @available(*, deprecated)
+    func testDeprecatedWithFunction() throws {
+        let container = Container.shared.with { $0.myServiceType.register { MockService() } }
+        XCTAssertTrue(container === Container.shared)
+        XCTAssertEqual(Container.shared.myServiceType().text(), "MockService")
+    }
+
+    @available(*, deprecated)
+    func testDeprecatedWithFunctionAsync() async throws {
+        let container = await Container.shared.with { c in
+            await Task.yield()
+            c.myServiceType.register { MockServiceN(3) }
+        }
+        XCTAssertTrue(container === Container.shared)
+        XCTAssertEqual(Container.shared.myServiceType().text(), "MockService3")
+    }
+
     #if canImport(SwiftUI)
     func testPreviewFunction() throws {
         let service1 = Container.shared.myServiceType()
@@ -90,6 +122,27 @@ final class FactoryContainerTests: XCTestCase {
         let service3 = Container.shared.myServiceType()
         XCTAssertTrue(service3.text() == "MockService9")
     }
+
+    func testPreviewFunctionReturnsEmptyView() throws {
+        let view = Container.shared { $0.myServiceType.register { MockService() } }
+        XCTAssertTrue(type(of: view) == EmptyView.self)
+        XCTAssertEqual(Container.shared.myServiceType().text(), "MockService")
+    }
+
+    @available(*, deprecated)
+    func testDeprecatedPreviewFunctions() throws {
+        // instance version
+        let view1 = Container.shared.preview { $0.myServiceType.register { MockServiceN(1) } }
+        XCTAssertTrue(type(of: view1) == EmptyView.self)
+        XCTAssertEqual(Container.shared.myServiceType().text(), "MockService1")
+        // static version operates on shared
+        let view2 = Container.preview { $0.myServiceType.register { MockServiceN(2) } }
+        XCTAssertTrue(type(of: view2) == EmptyView.self)
+        XCTAssertEqual(Container.shared.myServiceType().text(), "MockService2")
+        // custom container
+        CustomContainer.preview { $0.test.register { MockServiceN(3) } }
+        XCTAssertEqual(CustomContainer.shared.test().text(), "MockService3")
+    }
     #endif
 
     func testConvenienceFunctions() throws {
@@ -99,6 +152,13 @@ final class FactoryContainerTests: XCTestCase {
         XCTAssertNotNil(Container.shared.sharedCoverage())
         XCTAssertNotNil(Container.shared.singletonCoverage())
         XCTAssertNotNil(Container.shared.uniqueCoverage())
+    }
+
+    func testDefaultScopeGraphEnablesGraphScope() throws {
+        let manager = ContainerManager()
+        XCTAssertFalse(manager.graphScopeEnabled)
+        manager.defaultScope = .graph
+        XCTAssertTrue(manager.graphScopeEnabled)
     }
 
     func testIsEmpty() throws {

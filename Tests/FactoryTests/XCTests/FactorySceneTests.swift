@@ -164,6 +164,33 @@ final class FactorySceneTests: XCTestCase {
         XCTAssertTrue(environment.sceneContainers[Container.self] === scene)
     }
 
+    // MARK: SceneContainerModifier
+
+    func testSceneContainerModifierModifiedContainers() {
+        // Outside a view @Environment yields its default, so the modifier acts on the shared container.
+        var received: SceneTestContainer?
+        let modifier = SceneContainerModifier<SceneTestContainer> { received = $0 }
+        let containers = modifier.modifiedContainers()
+        XCTAssertTrue(received === SceneTestContainer.shared)
+        XCTAssertTrue(containers[SceneTestContainer.self] === SceneTestContainer.shared)
+    }
+
+    func testSceneContainerModifierRegistersOnContainer() {
+        let modifier = SceneContainerModifier<SceneTestContainer> { $0.sceneTestName.register { "modified" } }
+        _ = modifier.modifiedContainers()
+        XCTAssertEqual(SceneTestContainer.shared.sceneTestName(), "modified")
+    }
+
+    @available(iOS 16, macOS 13, tvOS 16, watchOS 9, *)
+    func testSceneContainerModifierBody() {
+        // ViewModifier.body can't be called directly (its Content can't be constructed), so render a view to evaluate it.
+        var called = false
+        let modifier = SceneContainerModifier<SceneTestContainer> { _ in called = true }
+        let renderer = ImageRenderer(content: Text("Body").modifier(modifier))
+        _ = renderer.cgImage
+        XCTAssertTrue(called)
+    }
+
     // MARK: InjectedContainer
 
     func testInjectedContainerInClassResolvesSharedContainer() {
@@ -308,6 +335,20 @@ final class FactorySceneTests: XCTestCase {
         spin()
         XCTAssertEqual(seen.name, "implicit")
         XCTAssertEqual(scene.sceneTestName(), "implicit")
+        XCTAssertEqual(Container.shared.sceneTestName(), "default")
+        _ = window
+    }
+
+    func testWithContainerClosureTargetsDefaultSceneContainer() {
+        let scene = Container()
+        let seen = Seen()
+        let view = ContainerObjectProbe(seen: seen)
+            .withContainer { $0.sceneTestName.register { "default-closure" } }
+            .environment(\.container, scene)
+        let window = host(view)
+        spin()
+        XCTAssertEqual(seen.name, "default-closure")
+        XCTAssertEqual(scene.sceneTestName(), "default-closure")
         XCTAssertEqual(Container.shared.sceneTestName(), "default")
         _ = window
     }

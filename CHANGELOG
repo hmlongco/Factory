@@ -1,5 +1,9 @@
 # Factory Changelog
 
+### 3.6.2
+
+* Restore test coverage to 100%
+
 ### 3.6.1
 
 * Fix: 3.6.0 does not build under Release configuration since globalLogger is only available in DEBUG mode
