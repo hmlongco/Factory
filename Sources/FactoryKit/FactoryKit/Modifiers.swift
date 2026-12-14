@@ -126,14 +126,12 @@ extension FactoryModifying {
         registration.register(scope: .unique)
         return self
     }
-
+  
     /// Adds time to live option for scopes. If the dependency has been cached for longer than the timeToLive period the
     /// cached item will be discarded and a new instance created.
     @discardableResult
     public func timeToLive(_ seconds: TimeInterval) -> Self {
-        registration.options { options in
-            options.ttl = seconds
-        }
+        registration.options(\.ttl, value: seconds)
         return self
     }
 
@@ -264,9 +262,7 @@ extension FactoryModifying {
     /// `FACTORY: Default registration warning for Container.analyticsService<DefaultAnalyticsService>`
     @discardableResult
     public func defaultRegistrationWarning(in contexts: FactoryContextType...) -> Self {
-        registration.options { options in
-            options.warnings = contexts
-        }
+        registration.options(\.warnings, value: contexts)
         return self
     }
 }
@@ -278,9 +274,7 @@ extension FactoryModifying {
     /// Adds ability to mutate Factory on first instantiation only.
     @discardableResult
     public func once() -> Self {
-        registration.options { options in
-            options.once = true
-        }
+        registration.options(\.once, value: true)
         var mutable = self
         mutable.registration.once = true
         return mutable
@@ -317,9 +311,7 @@ extension FactoryModifying where P: Hashable {
     /// ```
     /// The passed parameter must be Hashable for this modifier to appear and for the per-parameter caching functionality to occur.
     public var scopeOnParameters: Self {
-        registration.options { options in
-            options.scopeOnParameters = true
-        }
+        registration.options(\.scopeOnParameters, value: true)
         return self
     }
 

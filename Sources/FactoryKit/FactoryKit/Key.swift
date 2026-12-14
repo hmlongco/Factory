@@ -59,7 +59,7 @@ internal struct FactoryKey: Hashable {
     }
 
     internal static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.key == rhs.key && lhs.type == rhs.type && lhs.parameter == rhs.parameter
+        lhs.type == rhs.type && lhs.key == rhs.key && lhs.parameter == rhs.parameter
     }
 
     internal func parameterized(_ value: Any) -> Self {

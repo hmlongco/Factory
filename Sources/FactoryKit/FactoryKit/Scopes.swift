@@ -89,6 +89,9 @@ public class Scope: @unchecked Sendable {
             let instance = factory()
             if let box = box(instance) {
                 cache.set(value: box, forKey: key)
+                if ttl != nil {
+                    cache.set(timestamp: Date().timeIntervalSinceReferenceDate, forKey: key)
+                }
             }
             return (instance, true)
         }
@@ -108,7 +111,7 @@ public class Scope: @unchecked Sendable {
         guard case Optional<Any>.some = instance as Any else {
             return nil
         }
-        return StrongBox<T>(scopeID: scopeID, timestamp: Date().timeIntervalSinceReferenceDate, boxed: instance)
+        return StrongBox<T>(scopeID: scopeID, timestamp: 0, boxed: instance)
     }
 
     internal let scopeID: UUID = UUID()
@@ -192,7 +195,7 @@ extension Scope {
             guard case Optional<Any>.some(let value) = instance as Any, type(of: value) is AnyObject.Type else {
                 return nil
             }
-            return WeakBox(scopeID: scopeID, timestamp: Date().timeIntervalSinceReferenceDate, boxed: value as AnyObject)
+            return WeakBox(scopeID: scopeID, timestamp: 0, boxed: value as AnyObject)
         }
     }
 

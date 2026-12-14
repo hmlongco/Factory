@@ -89,7 +89,7 @@ public nonisolated struct FactoryRegistration<P,T> {
         var traceNewType: String
         #endif
 
-        if let found = options?.factoryForCurrentContext() as? TypedFactory<P,T> {
+        if let found = options?.factory(for: FactoryContext.current) as? TypedFactory<P,T> {
             #if DEBUG
             traceNewType = "O" // .onTest, .onDebug, etc.
             #endif
@@ -106,7 +106,7 @@ public nonisolated struct FactoryRegistration<P,T> {
 
             if let warnings = options?.warnings {
                 current = { p in
-                    for context in warnings where FactoryContext.current.isEnabled(context) {
+                    for warning in warnings where FactoryContext.current.isEnabled(warning) {
                         let message = "FACTORY: Default registration warning for \(type(of: container)).\(key.key)<\(T.self)>."
                         globalLogger?(message)
                     }
@@ -182,6 +182,10 @@ public nonisolated struct FactoryRegistration<P,T> {
 
 }
 
+
+
+
+
 extension FactoryRegistration {
 
     /// Registers a new factory closure capable of producing an object or service of the desired type. This factory overrides the original factory and
@@ -193,15 +197,19 @@ extension FactoryRegistration {
         container.unsafeCheckAutoRegistration()
         if unsafeCanUpdateOptions() {
             let manager = container.manager
+            let scope: Scope?
             if var options = manager.options[key] {
                 options.registration = TypedFactory(factory: factory)
                 manager.options[key] = options
-                if manager.autoRegistering == false, let scope = options.scope {
-                    let cache = (scope as? InternalScopeCaching)?.cache ?? manager.cache
-                    cache.removeValue(forKey: key)
-                }
+                scope = options.scope ?? manager.defaultScope
             } else {
                 manager.options[key] = FactoryOptions(registration: TypedFactory(factory: factory))
+                scope = manager.defaultScope
+            }
+            // change to fix small chance of defaultScope not being invalidated
+            if manager.autoRegistering == false, let scope {
+                let cache = (scope as? InternalScopeCaching)?.cache ?? manager.cache
+                cache.removeValue(forKey: key)
             }
         }
     }
@@ -303,6 +311,24 @@ extension FactoryRegistration {
         }
     }
 
+    /// Support function for options mutation.
+    internal func options<V: Equatable>(_ keyPath: WritableKeyPath<FactoryOptions, V>, value: V) {
+        defer { container.manager.lock.unlock()  }
+        container.manager.lock.lock()
+        container.unsafeCheckAutoRegistration()
+        let manager = container.manager
+        if var options = manager.options[key] {
+            if options.once == once, options[keyPath: keyPath] != value {
+                options[keyPath: keyPath] = value
+                manager.options[key] = options
+            }
+        } else if once == false {
+            var options =  FactoryOptions()
+            options[keyPath: keyPath] = value
+            manager.options[key] = options
+        }
+    }
+
     /// Support function for one-time only option updates
     internal func unsafeCanUpdateOptions() -> Bool {
         let options = container.manager.options[key]
@@ -352,30 +378,30 @@ internal struct FactoryOptions {
 
 extension FactoryOptions {
     /// Internal function to return factory based on current context
-    func factoryForCurrentContext() -> AnyFactory?  {
+    func factory(for context: borrowing FactoryContext) -> AnyFactory?  {
         if let contexts = argumentContexts, !contexts.isEmpty {
-            for arg in FactoryContext.current.arguments {
+            for arg in context.arguments {
                 if let found = contexts[arg] {
                     return found
                 }
             }
-            for (_, arg) in FactoryContext.current.runtimeArguments {
+            for (_, arg) in context.runtimeArguments {
                 if let found = contexts[arg] {
                     return found
                 }
             }
         }
         if let contexts = contexts, !contexts.isEmpty {
-            if FactoryContext.current.isPreview, let found = contexts["preview"] {
+            if context.isPreview, let found = contexts["preview"] {
                 return found
             }
-            if FactoryContext.current.isTest, let found = contexts["test"] {
+            if context.isTest, let found = contexts["test"] {
                 return found
             }
-            if FactoryContext.current.isSimulator, let found = contexts["simulator"] {
+            if context.isSimulator, let found = contexts["simulator"] {
                 return found
             }
-            if !FactoryContext.current.isSimulator, let found = contexts["device"] {
+            if !context.isSimulator, let found = contexts["device"] {
                 return found
             }
             #if DEBUG
@@ -386,7 +412,6 @@ extension FactoryOptions {
         }
         return nil
     }
-
 }
 
 // Internal Factory type

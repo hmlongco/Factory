@@ -379,10 +379,10 @@ public final nonisolated class ContainerManager: @unchecked Sendable {
 
     /// Updated options for Factory's.
     internal typealias FactoryOptionsMap = [FactoryKey:FactoryOptions]
-    internal var options: FactoryOptionsMap = .init(minimumCapacity: 256)
+    internal var options: FactoryOptionsMap = .init(minimumCapacity: 64)
 
     /// Scope cache for Factory's managed by this container.
-    internal var cache: Scope.Cache = Scope.Cache(minimumCapacity: 256)
+    internal var cache: Scope.Cache = Scope.Cache(minimumCapacity: 64)
 
     /// Internal state values for reset, push/pop, etc.
     internal var state: InternalState = .init()

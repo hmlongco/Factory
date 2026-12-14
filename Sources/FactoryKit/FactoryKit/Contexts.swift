@@ -50,27 +50,15 @@ public enum FactoryContextType: Equatable {
 
 public struct FactoryContext {
     /// Proxy for application arguments.
-    public var arguments: [String] = ProcessInfo.processInfo.arguments
+    public var arguments: [String]
     /// Runtime arguments
-    public var runtimeArguments: [String:String] = [:]
+    public var runtimeArguments: [String:String]
     /// Proxy check for application running in preview mode.
-    public var isPreview: Bool = ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
+    public var isPreview: Bool
     /// Proxy check for application running in test mode.
-    public var isTest: Bool = {
-        var testing = false
-        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
-            testing = true
-        }
-        if ProcessInfo.processInfo.processName.contains("xctest") {
-            testing = true
-        }
-        if ProcessInfo.processInfo.processName.contains("swiftpm-testing-helper") {
-            testing = true
-        }
-        return testing
-    }()
+    public var isTest: Bool
     /// Proxy check for application running in simulator.
-    public var isSimulator: Bool = ProcessInfo.processInfo.environment["SIMULATOR_UDID"] != nil
+    public var isSimulator: Bool
     #if DEBUG
     /// Proxy checks for application running in DEBUG mode.
     public var isDebug: Bool = true
@@ -78,6 +66,22 @@ public struct FactoryContext {
     /// Proxy check for application running in DEBUG mode.
     public var isDebug: Bool = false
     #endif
+
+    // streamline launch with one copy of process info
+    internal init() {
+        let info = ProcessInfo.processInfo
+        let env = info.environment
+        let name = info.processName
+        self.arguments = info.arguments
+        self.runtimeArguments = [:]
+        self.isPreview = env["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
+        self.isSimulator = env["SIMULATOR_UDID"] != nil
+        self.isTest = [
+            name.contains("swiftpm-testing-helper"),
+            name.contains("xctest"),
+            env["XCTestConfigurationFilePath"] != nil
+        ].contains(true)
+    }
 
     /// Returns true if the given context type is active in this context.
     ///

@@ -1,5 +1,16 @@
 # Factory Changelog
 
+### 3.6.3
+
+* Fix case where register could still a stale cached instance on containers using defaultScope
+* Improves performance when reading processInfo on launch
+* Improves FactoryContext performance on instance resolution
+* Improves FactoryKey comparison performance
+* Improves option copy on write performance
+* Improves scope cache invalidation performance
+* Reduce default dictionary sizes to improve memory performance
+* Avoid creating TTL date timestamp unless required
+
 ### 3.6.2
 
 * Restore test coverage to 100%
