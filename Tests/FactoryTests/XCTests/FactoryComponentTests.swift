@@ -27,76 +27,76 @@ final class FactoryComponentTests: XCTestCase {
         let strongBox = StrongBox(scopeID: scopeID, timestamp: 0, boxed: { MyService() })
         let anotherBox = StrongBox(scopeID: UUID(), timestamp: 0, boxed: { MyService() })
         // Finds nothing
-        XCTAssertNil(cache.value(forKey: key1))
-        XCTAssertNil(cache.value(forKey: key2))
+        XCTAssertNil(cache.value(forKey: CacheKey(key1)))
+        XCTAssertNil(cache.value(forKey: CacheKey(key2)))
         XCTAssertTrue(cache.isEmpty)
         // Finds for  key
-        cache.set(value: strongBox, forKey: key1)
-        cache.set(value: anotherBox, forKey: key2)
-        XCTAssertNotNil(cache.value(forKey: key1))
-        XCTAssertNotNil(cache.value(forKey: key2))
+        cache.set(value: strongBox, forKey: CacheKey(key1))
+        cache.set(value: anotherBox, forKey: CacheKey(key2))
+        XCTAssertNotNil(cache.value(forKey: CacheKey(key1)))
+        XCTAssertNotNil(cache.value(forKey: CacheKey(key2)))
         XCTAssertFalse(cache.isEmpty)
         // Remove works
         cache.removeValue(forKey: key1)
-        XCTAssertNil(cache.value(forKey: key1))
-        XCTAssertNotNil(cache.value(forKey: key2))
+        XCTAssertNil(cache.value(forKey: CacheKey(key1)))
+        XCTAssertNotNil(cache.value(forKey: CacheKey(key2)))
         XCTAssertFalse(cache.isEmpty)
         // Reset works
         cache.reset()
-        XCTAssertNil(cache.value(forKey: key1))
-        XCTAssertNil(cache.value(forKey: key2))
+        XCTAssertNil(cache.value(forKey: CacheKey(key1)))
+        XCTAssertNil(cache.value(forKey: CacheKey(key2)))
         XCTAssertTrue(cache.isEmpty)
         // Scope reset works
-        cache.set(value: strongBox, forKey: key1)
-        cache.set(value: anotherBox, forKey: key2)
+        cache.set(value: strongBox, forKey: CacheKey(key1))
+        cache.set(value: anotherBox, forKey: CacheKey(key2))
         cache.reset(scopeID: scopeID)
-        XCTAssertNil(cache.value(forKey: key1))
-        XCTAssertNotNil(cache.value(forKey: key2))
+        XCTAssertNil(cache.value(forKey: CacheKey(key1)))
+        XCTAssertNotNil(cache.value(forKey: CacheKey(key2)))
         XCTAssertFalse(cache.isEmpty)
         // Resolution locks start empty
         XCTAssertTrue(cache.resolutionLocks.isEmpty)
         // First request creates lock
-        let lock1 = cache.resolutionLock(forKey: key1)
+        let lock1 = cache.resolutionLock(forKey: CacheKey(key1))
         XCTAssertEqual(lock1.locks, 1)
         XCTAssertEqual(cache.resolutionLocks.count, 1)
         // Second request for same key shares lock and bumps count
-        let lock1B = cache.resolutionLock(forKey: key1)
+        let lock1B = cache.resolutionLock(forKey: CacheKey(key1))
         XCTAssertTrue(lock1 === lock1B)
         XCTAssertEqual(lock1.locks, 2)
         XCTAssertEqual(cache.resolutionLocks.count, 1)
         // Different key gets its own lock
-        let lock2 = cache.resolutionLock(forKey: key2)
+        let lock2 = cache.resolutionLock(forKey: CacheKey(key2))
         XCTAssertFalse(lock1 === lock2)
         XCTAssertEqual(cache.resolutionLocks.count, 2)
         // Cache reset leaves in-flight locks alone
         cache.reset()
         XCTAssertEqual(cache.resolutionLocks.count, 2)
         // Partial unlock keeps lock
-        cache.resolution(unlock: lock1, forKey: key1)
+        cache.resolution(unlock: lock1, forKey: CacheKey(key1))
         XCTAssertEqual(lock1.locks, 1)
-        XCTAssertTrue(cache.resolutionLocks[key1] === lock1)
+        XCTAssertTrue(cache.resolutionLocks[CacheKey(key1)] === lock1)
         // Final unlock removes lock
-        cache.resolution(unlock: lock1, forKey: key1)
+        cache.resolution(unlock: lock1, forKey: CacheKey(key1))
         XCTAssertEqual(lock1.locks, 0)
-        XCTAssertNil(cache.resolutionLocks[key1])
-        cache.resolution(unlock: lock2, forKey: key2)
+        XCTAssertNil(cache.resolutionLocks[CacheKey(key1)])
+        cache.resolution(unlock: lock2, forKey: CacheKey(key2))
         XCTAssertTrue(cache.resolutionLocks.isEmpty)
         // New request after release gets a fresh lock
-        let lock1C = cache.resolutionLock(forKey: key1)
+        let lock1C = cache.resolutionLock(forKey: CacheKey(key1))
         XCTAssertFalse(lock1 === lock1C)
         XCTAssertEqual(lock1C.locks, 1)
-        cache.resolution(unlock: lock1C, forKey: key1)
+        cache.resolution(unlock: lock1C, forKey: CacheKey(key1))
         XCTAssertTrue(cache.resolutionLocks.isEmpty)
         // Scope resolution releases its lock on both miss and hit paths
         var calls = 0
-        _ = Scope.cached.resolve(using: cache, key: key1, ttl: nil) { calls += 1; return UUID() }
+        _ = Scope.cached.resolve(using: cache, key: CacheKey(key1), ttl: nil) { calls += 1; return UUID() }
         XCTAssertTrue(cache.resolutionLocks.isEmpty)
-        _ = Scope.cached.resolve(using: cache, key: key1, ttl: nil) { calls += 1; return UUID() }
+        _ = Scope.cached.resolve(using: cache, key: CacheKey(key1), ttl: nil) { calls += 1; return UUID() }
         XCTAssertTrue(cache.resolutionLocks.isEmpty)
         XCTAssertEqual(calls, 1)
         // Uncacheable (nil) results always take the slow path and still release
-        _ = Scope.cached.resolve(using: cache, key: key2, ttl: nil) { Optional<UUID>.none }
-        _ = Scope.cached.resolve(using: cache, key: key2, ttl: nil) { Optional<UUID>.none }
+        _ = Scope.cached.resolve(using: cache, key: CacheKey(key2), ttl: nil) { Optional<UUID>.none }
+        _ = Scope.cached.resolve(using: cache, key: CacheKey(key2), ttl: nil) { Optional<UUID>.none }
         XCTAssertTrue(cache.resolutionLocks.isEmpty)
     }
 
@@ -104,12 +104,12 @@ final class FactoryComponentTests: XCTestCase {
         let cache = Scope.Cache()
         let expected = UUID()
         // Hold the key lock so the resolving thread blocks after its first (missed) cache check.
-        let keyLock = cache.resolutionLock(forKey: key1)
+        let keyLock = cache.resolutionLock(forKey: CacheKey(key1))
         keyLock.lock()
         let outcome = ResolutionOutcome()
         let done = expectation(description: "resolved")
         Thread.detachNewThread { [key1] in
-            outcome.result = Scope.cached.resolve(using: cache, key: key1, ttl: 60) {
+            outcome.result = Scope.cached.resolve(using: cache, key: CacheKey(key1), ttl: 60) {
                 outcome.factoryCalled = true
                 return UUID()
             }
@@ -121,10 +121,10 @@ final class FactoryComponentTests: XCTestCase {
         XCTAssertEqual(keyLock.locks, 2)
         // Store a fresh value while it waits, then release it. Its second check should find it.
         let box = StrongBox(scopeID: Scope.cached.scopeID, timestamp: Date().timeIntervalSinceReferenceDate, boxed: expected)
-        cache.set(value: box, forKey: key1)
+        cache.set(value: box, forKey: CacheKey(key1))
         keyLock.unlock()
         wait(for: [done], timeout: 5)
-        cache.resolution(unlock: keyLock, forKey: key1)
+        cache.resolution(unlock: keyLock, forKey: CacheKey(key1))
         XCTAssertEqual(outcome.result?.0, expected)
         XCTAssertEqual(outcome.result?.1, false)
         XCTAssertFalse(outcome.factoryCalled)
@@ -168,20 +168,20 @@ final class FactoryComponentTests: XCTestCase {
         h2.hash(into: &hasher)
     }
 
-    func testParameterizedFactoryKey() {
-        let f1 = FactoryKey(type: Int.self, key: key1String)
-        let f2 = FactoryKey(type: Int.self, key: key1String)
+    func testParameterizedCacheKey() {
+        let f1 = CacheKey(FactoryKey(type: Int.self, key: key1String))
+        let f2 = CacheKey(FactoryKey(type: Int.self, key: key1String))
         XCTAssertEqual(f1, f2)
-        let f1f = f1.parameterized("foo")
+        let f1f = CacheKey(f1.key, parameter: "foo")
         XCTAssertNotEqual(f1f, f2)
-        let f2f = f2.parameterized("foo")
+        let f2f = CacheKey(f2.key, parameter: "foo")
         XCTAssertEqual(f1f, f2f)
-        let f1b = f2.parameterized("bar")
+        let f1b = CacheKey(f2.key, parameter: "bar")
         XCTAssertNotEqual(f1b, f2f)
-        let f1v = f1.parameterized(())
+        let f1v = CacheKey(f1.key, parameter: ())
         XCTAssertEqual(f1v, f1)
-        XCTAssertEqual(f1f.normalized(), f1)
-        XCTAssertEqual(f1b.normalized(), f2)
+        XCTAssertEqual(f1f.key, f1.key)
+        XCTAssertEqual(f1b.key, f2.key)
     }
 
 }

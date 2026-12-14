@@ -33,45 +33,44 @@ import Musl
 import Android
 #endif
 
+/// Primary key for registrations and option value dictionary lookups
 internal struct FactoryKey: Hashable {
 
     let type: ObjectIdentifier
     let key: StaticString
-    let parameter: AnyHashable?
 
     internal init(type: Any.Type, key: StaticString) {
         self.type = ObjectIdentifier(type) // globalIdentifier(for: type)
         self.key = key
-        self.parameter = nil
-    }
-
-    @inline(__always)
-    private init(type: ObjectIdentifier, key: StaticString, parameter: AnyHashable?) {
-        self.type = type
-        self.key = key
-        self.parameter = parameter
     }
 
     internal func hash(into hasher: inout Hasher) {
         hasher.combine(self.type)
         hasher.combine(self.key)
-        hasher.combine(self.parameter)
     }
 
     internal static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.type == rhs.type && lhs.key == rhs.key && lhs.parameter == rhs.parameter
+        lhs.type == rhs.type && lhs.key == rhs.key
     }
 
-    internal func parameterized(_ value: Any) -> Self {
-        guard let hashable = value as? any Hashable else {
-            return self
-        }
+}
+
+/// Key for scope caches. Wraps the factory's key and adds the optional parameter used by `scopeOnParameters`.
+/// Registrations and options never see the parameter, so they are keyed by `FactoryKey` alone.
+internal struct CacheKey: Hashable {
+
+    let key: FactoryKey
+    let parameter: AnyHashable?
+
+    internal init(_ key: FactoryKey) {
+        self.key = key
+        self.parameter = nil
+    }
+
+    internal init(_ key: FactoryKey, parameter value: Any) {
+        self.key = key
         // Preserve equality so distinct parameters with the same hash do not share a cached value.
-        return .init(type: type, key: key, parameter: AnyHashable(hashable))
-    }
-
-    internal func normalized() -> Self {
-        return .init(type: type, key: key, parameter: nil)
+        self.parameter = (value as? any Hashable).map { AnyHashable($0) }
     }
 
 }
@@ -97,6 +96,7 @@ extension StaticString: @retroactive Hashable {
     }
 }
 
+/// Debugging key for recursion testing
 struct RecursiveKey: Hashable, Equatable {
     let container: ObjectIdentifier
     let key: FactoryKey

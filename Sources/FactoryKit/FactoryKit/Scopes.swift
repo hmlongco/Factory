@@ -59,7 +59,7 @@ public class Scope: @unchecked Sendable {
     fileprivate init() {}
 
     /// Internal function returns cached value if it exists. Otherwise it creates a new instance and caches that value for later reference.
-    internal func resolve<T>(using cache: Cache, key: FactoryKey, ttl: TimeInterval?, factory: () -> T) -> (T, Bool) {
+    internal func resolve<T>(using cache: Cache, key: CacheKey, ttl: TimeInterval?, factory: () -> T) -> (T, Bool) {
         if let box = cache.value(forKey: key), let cached: T = unboxed(box: box) {
             if let ttl = ttl {
                 let now = Date().timeIntervalSinceReferenceDate
@@ -143,7 +143,7 @@ extension Scope {
         internal override init() {
             super.init()
         }
-        internal override func resolve<T>(using cache: Cache, key: FactoryKey, ttl: TimeInterval?, factory: () -> T) -> (T, Bool) {
+        internal override func resolve<T>(using cache: Cache, key: CacheKey, ttl: TimeInterval?, factory: () -> T) -> (T, Bool) {
             // ignore container's cache in favor of our own
             return super.resolve(using: self.cache, key: key, ttl: ttl, factory: factory)
         }
@@ -215,7 +215,7 @@ extension Scope {
             self.cache = from.cache.clone()
             super.init()
         }
-        internal override func resolve<T>(using cache: Cache, key: FactoryKey, ttl: TimeInterval?, factory: () -> T) -> (T, Bool) {
+        internal override func resolve<T>(using cache: Cache, key: CacheKey, ttl: TimeInterval?, factory: () -> T) -> (T, Bool) {
             // ignore container's cache in favor of our own
             return super.resolve(using: self.cache, key: key, ttl: ttl, factory: factory)
         }
@@ -241,7 +241,7 @@ extension Scope {
         public override init() {
             super.init()
         }
-        internal override final func resolve<T>(using cache: Cache, key: FactoryKey, ttl: TimeInterval?, factory: () -> T) -> (T, Bool) {
+        internal override final func resolve<T>(using cache: Cache, key: CacheKey, ttl: TimeInterval?, factory: () -> T) -> (T, Bool) {
             (factory(), true)
         }
     }
@@ -253,23 +253,23 @@ extension Scope {
 extension Scope {
     /// Internal class that manages scope caching for containers and scopes.
     internal final class Cache {
-        typealias CacheMap = [FactoryKey:AnyBox]
+        typealias CacheMap = [CacheKey:AnyBox]
         // locals
         var cache: CacheMap
-        var resolutionLocks: [FactoryKey: CrossPlatformLock] = [:]
+        var resolutionLocks: [CacheKey: CrossPlatformLock] = [:]
         let lock = ReadWriteLock()
         /// internal cache support functions
-        @inlinable @inline(__always) func value(forKey key: FactoryKey) -> AnyBox? {
+        @inlinable @inline(__always) func value(forKey key: CacheKey) -> AnyBox? {
             lock.withReadLock { cache[key] }
         }
-        @inlinable @inline(__always) func set(value: AnyBox, forKey key: FactoryKey)  {
+        @inlinable @inline(__always) func set(value: AnyBox, forKey key: CacheKey)  {
             lock.withWriteLock { cache[key] = value }
         }
-        @inlinable @inline(__always) func set(timestamp: Double, forKey key: FactoryKey)  {
+        @inlinable @inline(__always) func set(timestamp: Double, forKey key: CacheKey)  {
             lock.withWriteLock { cache[key]?.timestamp = timestamp }
         }
         @inlinable @inline(__always) func removeValue(forKey key: FactoryKey) {
-            lock.withWriteLock { cache = cache.filter { $0.key.normalized() != key } }
+            lock.withWriteLock { cache = cache.filter { $0.key.key != key } }
         }
         internal func reset(scopeID: UUID) {
             lock.withWriteLock { cache = cache.filter { $1.scopeID != scopeID } }
@@ -283,7 +283,7 @@ extension Scope {
             }
         }
         // track locks per key, ensuring the same instance isn't instantiated more than once
-        internal func resolutionLock(forKey key: FactoryKey) -> CrossPlatformLock {
+        internal func resolutionLock(forKey key: CacheKey) -> CrossPlatformLock {
             lock.withWriteLock {
                 if let keyLock = resolutionLocks[key] {
                     keyLock.locks += 1
@@ -294,7 +294,7 @@ extension Scope {
                 return newLock
             }
         }
-        internal func resolution(unlock keyLock: CrossPlatformLock, forKey key: FactoryKey) {
+        internal func resolution(unlock keyLock: CrossPlatformLock, forKey key: CacheKey) {
             lock.withWriteLock {
                 keyLock.locks -= 1
                 if keyLock.locks == 0 {

@@ -139,7 +139,7 @@ public nonisolated struct FactoryRegistration<P,T> {
         }
 
         if let scope {
-            let pKey = options?.scopeOnParameters == true ? key.parameterized(parameters) : key
+            let pKey = options?.scopeOnParameters == true ? CacheKey(key, parameter: parameters) : CacheKey(key)
             (instance, instantiated) = scope.resolve(using: manager.cache, key: pKey, ttl: options?.ttl, factory: { current(parameters) })
         } else {
             (instance, instantiated) = (current(parameters), true)
