@@ -182,10 +182,6 @@ public nonisolated struct FactoryRegistration<P,T> {
 
 }
 
-
-
-
-
 extension FactoryRegistration {
 
     /// Registers a new factory closure capable of producing an object or service of the desired type. This factory overrides the original factory and
@@ -195,22 +191,24 @@ extension FactoryRegistration {
         defer { container.manager.lock.unlock()  }
         container.manager.lock.lock()
         container.unsafeCheckAutoRegistration()
-        if unsafeCanUpdateOptions() {
-            let manager = container.manager
-            let scope: Scope?
-            if var options = manager.options[key] {
+        let manager = container.manager
+        let scope: Scope?
+        if var options = manager.options[key] {
+            if once == options.once {
                 options.registration = TypedFactory(factory: factory)
                 manager.options[key] = options
                 scope = options.scope ?? manager.defaultScope
             } else {
-                manager.options[key] = FactoryOptions(registration: TypedFactory(factory: factory))
-                scope = manager.defaultScope
+                scope = nil
             }
-            // change to fix small chance of defaultScope not being invalidated
-            if manager.autoRegistering == false, let scope {
-                let cache = (scope as? InternalScopeCaching)?.cache ?? manager.cache
-                cache.removeValue(forKey: key)
-            }
+        } else {
+            manager.options[key] = FactoryOptions(registration: TypedFactory(factory: factory))
+            scope = manager.defaultScope
+        }
+        // change to fix small chance of defaultScope not being invalidated
+        if manager.autoRegistering == false, let scope {
+            let cache = (scope as? InternalScopeCaching)?.cache ?? manager.cache
+            cache.removeValue(forKey: key)
         }
     }
 
@@ -282,16 +280,18 @@ extension FactoryRegistration {
             cache.removeValue(forKey: key)
             manager.options.removeValue(forKey: key)
         case .context:
-            var options = manager.options[key] ?? FactoryOptions()
-            options.argumentContexts = nil
-            options.contexts = nil
-            manager.options[key] = options
+            if var options = manager.options[key] {
+                options.argumentContexts = nil
+                options.contexts = nil
+                manager.options[key] = options
+            }
         case .none:
             break
         case .registration:
-            var options = manager.options[key] ?? FactoryOptions()
-            options.registration = nil
-            manager.options[key] = options
+            if var options = manager.options[key] {
+                options.registration = nil
+                manager.options[key] = options
+            }
         case .scope:
             let cache = (manager.options[key]?.scope as? InternalScopeCaching)?.cache ?? manager.cache
             cache.removeValue(forKey: key)
@@ -304,8 +304,13 @@ extension FactoryRegistration {
         container.manager.lock.lock()
         container.unsafeCheckAutoRegistration()
         let manager = container.manager
-        var options = manager.options[key] ?? FactoryOptions()
-        if options.once == once {
+        if var options = manager.options[key] {
+            if options.once == once {
+                mutate(&options)
+                manager.options[key] = options
+            }
+        } else if once == false {
+            var options = FactoryOptions()
             mutate(&options)
             manager.options[key] = options
         }
@@ -327,12 +332,6 @@ extension FactoryRegistration {
             options[keyPath: keyPath] = value
             manager.options[key] = options
         }
-    }
-
-    /// Support function for one-time only option updates
-    internal func unsafeCanUpdateOptions() -> Bool {
-        let options = container.manager.options[key]
-        return options == nil || options?.once == once
     }
 
 }
