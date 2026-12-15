@@ -17,7 +17,7 @@ extension Container {
     }
 }
 ```
-After the fact, when the application runs...
+Or after the fact, when the application runs...
 
 ```swift
 extension Container: AutoRegistering {
@@ -39,6 +39,9 @@ func logout() {
     ...
 }
 ```
+All modify a given Factory's resolution behavior from the time they're applied and going forward into the future.
+
+Any instances already resolved stay resolved, with no changes.
 
 ## Modifiers
 
@@ -50,7 +53,9 @@ Factory provides quite a few modifiers for your use, but they basically break do
 * Decorators: Defines code to be run whenever a dependency is resolved.
 * Resets: Resetting a Factory's registrations or scope cache.
 
-Plus a few more, but that covers most of them.
+Plus a few more, but that covers most of them. Scopes, Registrations, Resolutions and Context modifiers are covered in their own respective sections, but a few special case modifiers are covered here.
+
+Before we do so, however, let's cover how they're used and evaluated.
 
 ## Resolving a Factory
 
@@ -207,6 +212,48 @@ Which means that we get our `NullAnalyticsEngine`, just like we wanted.
 Once is a useful tool to have around, but in reality it's probably best simply to be careful in regard to what goes into our basic Factory definition. 
 
 Contexts, in particular, should probably be defined in the Container's autoRegister function.
+
+## Decorators
+
+The `decorator` modifier hands a Factory's dependency to a closure each time it's resolved, so you can examine it or finish configuring it.
+
+```swift
+extension Container {
+    public var parentChildService: Factory<ParentChildService> {
+        self { ParentChildService() }
+            .cached
+            .decorator { $0.child.parent = $0 }
+    }
+}
+```
+There's also a version that tells you whether the instance is new.
+
+```swift
+extension Container {
+    public var parentChildService: Factory<ParentChildService> {
+        self { ParentChildService() }
+        .cached
+        .decorator { (instance, instantiated) in
+            if instantiated {
+                logger.logNewInstance(instance)
+            }
+        }
+    }
+}
+```
+The second parameter is `true` for an instance that was just created and `false` for one returned from a scope's cache.
+
+Which brings up the first thing to know. The decorator is called on *every* resolution, cached or not. If you only want to configure an instance once, check `instantiated`, or put the setup in the Factory's closure instead.
+
+A few other details.
+
+A container can have a decorator of its own, and the two work together. Factory calls the Factory's decorator first and then the container's, so the container sees the instance after the Factory's decorator has had its turn. See <doc:Containers>.
+
+A Factory holds only one decorator. Adding a second replaces the first.
+
+The decorator runs after resolution has finished, so it's free to resolve other dependencies if it needs to.
+
+And, as with every other modifier, the Factory wins. If the Factory definition adds a decorator, then a decorator you add from the outside is replaced the next time the Factory is built. Either leave the decorator out of the definition and add it in `autoRegister`, or follow the definition with `.once()` as described above. A Factory whose definition has no decorator doesn't have this problem, since nothing is there to overwrite yours.
 
 ## Time to Live
 

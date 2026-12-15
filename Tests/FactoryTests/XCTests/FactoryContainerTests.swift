@@ -5,6 +5,10 @@ import XCTest
 import SwiftUI
 #endif
 
+private final class DecoratorOrder: @unchecked Sendable {
+    var items: [String] = []
+}
+
 final class FactoryContainerTests: XCTestCase {
 
     override func setUp() {
@@ -17,6 +21,67 @@ final class FactoryContainerTests: XCTestCase {
         CustomContainer.count = 0
         let _ = CustomContainer.shared.decorated()
         XCTAssertEqual(CustomContainer.shared.count, 2)
+    }
+
+    func testContainerDecoratorReceivesInstantiatedFlag() {
+        let container = Container()
+        var calls: [Bool] = []
+        container.decorator { (_: Any, instantiated: Bool) in
+            calls.append(instantiated)
+        }
+        _ = container.cachedService() // new
+        _ = container.cachedService() // cached
+        _ = container.myServiceType() // unique, so new every time
+        _ = container.myServiceType()
+        XCTAssertEqual(calls, [true, false, true, true])
+    }
+
+    func testContainerDecoratorWithoutFlagStillSeesEveryResolution() {
+        let container = Container()
+        var count = 0
+        container.decorator { (_: Any) in
+            count += 1
+        }
+        _ = container.cachedService()
+        _ = container.cachedService()
+        XCTAssertEqual(count, 2)
+    }
+
+    func testContainerDecoratorRunsAfterFactoryDecorator() {
+        let container = Container()
+        // factory decorator closures are @Sendable, so record into a reference type
+        let order = DecoratorOrder()
+        container.decorator { (_: Any, instantiated: Bool) in
+            order.items.append("container \(instantiated)")
+        }
+        container.cachedService.decorator { _, instantiated in
+            order.items.append("factory \(instantiated)")
+        }
+        _ = container.cachedService()
+        _ = container.cachedService()
+        XCTAssertEqual(order.items, ["factory true", "container true", "factory false", "container false"])
+    }
+
+    func testContainerDecoratorCanBeRemoved() {
+        let container = Container()
+        var count = 0
+        container.decorator { (_: Any, _: Bool) in
+            count += 1
+        }
+        _ = container.myServiceType()
+        XCTAssertEqual(count, 1)
+        container.decorator(nil)
+        _ = container.myServiceType()
+        XCTAssertEqual(count, 1)
+        // the one-argument version is removed the same way
+        container.decorator { (_: Any) in
+            count += 1
+        }
+        _ = container.myServiceType()
+        XCTAssertEqual(count, 2)
+        container.decorator(nil)
+        _ = container.myServiceType()
+        XCTAssertEqual(count, 2)
     }
 
     func testPushPop() throws {

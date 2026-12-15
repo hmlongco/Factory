@@ -66,7 +66,7 @@ public nonisolated struct FactoryRegistration<P,T> {
         let options: FactoryOptions? = manager.options[key]
         let scope: Scope? = options?.scope ?? manager.defaultScope
         let hasGraphScope = manager.state.hasGraphScope
-        let decorator: ((Any) -> ())? = manager.state.defaultDecorator
+        let decorator: ((Any, Bool) -> ())? = manager.state.defaultDecorator
 
         #if DEBUG
         let globalLockRequired = hasGraphScope || globalTraceFlag || globalCircularDependencyTesting
@@ -175,7 +175,7 @@ public nonisolated struct FactoryRegistration<P,T> {
             decorator(instance, instantiated)
         }
 
-        decorator?(instance)
+        decorator?(instance, instantiated)
 
         return instance
     }

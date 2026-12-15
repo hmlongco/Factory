@@ -201,6 +201,18 @@ container.decorator { instance in
 ```
 The closure receives the instance as `Any`, and it's called each time a dependency is resolved, including when Factory returns a previously cached instance.
 
+If you need to know which, there's also a version that tells you whether the instance is new.
+```swift
+container.decorator { instance, instantiated in
+    if instantiated {
+        print("Created \(type(of: instance))")
+    }
+}
+```
+The second parameter is `true` for an instance that was just created and `false` for one returned from a scope's cache. It works exactly like the `instantiated` parameter of a Factory's own `decorator` modifier.
+
+A container has one decorator, so setting a new one replaces the old, whichever version you use. And if a Factory has a decorator of its own, Factory calls that one first and then the container's. See <doc:Modifiers> for more on Factory decorators.
+
 Pass `nil` to remove the decorator.
 
 Note that resetting the whole container using `container.reset()` or `container.manager.reset()` removes the decorator along with everything else.
