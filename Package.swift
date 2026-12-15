@@ -7,12 +7,12 @@ import PackageDescription
 let package = Package(
     name: "Factory",
     platforms: [
-        .iOS(.v15),
-        .tvOS(.v15),
+        .iOS("15.2"),
+        .tvOS("15.2"),
         .watchOS(.v9),
         .visionOS(.v1),
-        .macOS(.v12),
-        .macCatalyst(.v15)
+        .macOS("12.1"),
+        .macCatalyst("15.2")
     ],
     products: [
         // Products define the executables and libraries a package produces, and make them visible to other packages.

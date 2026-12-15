@@ -148,12 +148,14 @@ extension FactoryModifying {
     /// ```swift
     /// var decoratedService: Factory<ParentChildService> {
     ///    self { ParentChildService() }
-    ///        .decorated {
+    ///        .decorator {
     ///            $0.child.parent = $0
     ///        }
     /// }
     /// ```
     /// As shown, decorator can come in handy when you need to perform some operation or manipulation after the fact.
+    ///
+    /// Note that Factory-specific decorators override the global decorator for the container, if any.
     @discardableResult
     public func decorator(_ decorator: @escaping @Sendable (_ instance: T) -> Void) -> Self {
         registration.register(decorator: { (instance, _) in decorator(instance) })
@@ -169,7 +171,7 @@ extension FactoryModifying {
     /// ```swift
     /// var decoratedService: Factory<ParentChildService> {
     ///    self { ParentChildService() }
-    ///        .decorated { (instance, instantiated) in
+    ///        .decorator { (instance, instantiated) in
     ///            if instantiated {
     ///                 logger.logNewInstance(instance)
     ///            }
@@ -177,6 +179,8 @@ extension FactoryModifying {
     /// }
     /// ```
     /// As shown, decorator can come in handy when you need to perform some operation or manipulation after the fact.
+    ///
+    /// Note that Factory-specific decorators override the global decorator for the container, if any.
     @discardableResult
     public func decorator(_ decorator: @escaping @Sendable (_ instance: T, _ instantiated: Bool) -> Void) -> Self {
         registration.register(decorator: decorator)

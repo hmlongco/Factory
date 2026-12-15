@@ -207,3 +207,30 @@ Which means that we get our `NullAnalyticsEngine`, just like we wanted.
 Once is a useful tool to have around, but in reality it's probably best simply to be careful in regard to what goes into our basic Factory definition. 
 
 Contexts, in particular, should probably be defined in the Container's autoRegister function.
+
+## Time to Live
+
+The `timeToLive` modifier gives a Factory's scope an expiration period.
+
+```swift
+extension Container {
+    public var authenticatedUser: Factory<AuthenticatedUser> {
+        self { AuthenticatedUser() }
+            .cached
+            .timeToLive(60 * 20) // 20 minutes
+    }
+}
+```
+Once the period has passed, the next request for that dependency discards the cached instance, builds a new one, and caches that instead.
+
+A few things worth knowing, since `timeToLive` is a modifier like any other.
+
+It only matters on a scope that caches. A Factory that's `unique` never stores anything, so there's nothing to expire.
+
+Nothing is watching the clock. Expiration is checked when the Factory is resolved, so an expired instance stays in the cache, and stays alive, until the next resolution replaces it.
+
+Every cached hit restarts the clock. A dependency that's requested more often than its time to live never expires.
+
+And like every other modifier, the Factory wins. If the Factory definition says `.timeToLive(60 * 20)`, then a test that calls `Container.shared.authenticatedUser.timeToLive(1)` is overwritten the next time the Factory is built. Either leave `timeToLive` out of the definition and set it in `autoRegister`, or follow it with `.once()` as described above.
+
+See <doc:Scopes> for more on scopes and expiration.

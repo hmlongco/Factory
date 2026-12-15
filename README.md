@@ -16,7 +16,7 @@ Factory is strongly influenced by SwiftUI, and in my opinion is highly suited fo
 - **Concise**: Defining a registration usually takes just a single line of code. Same for resolution.
 - **Flexible**: Working with UIKIt or SwiftUI? iOS or macOS? Using MVVM? MVP? Clean? VIPER? No problem. Factory works with all of these and more.
 - **Documented**: Factory has extensive DocC documentation and examples covering its classes, methods, and use cases.
-- **Lightweight**: With all of that Factory is slim and trim, under 1,000 lines of executable code.
+- **Lightweight**: With all of that Factory is slim and trim, well under 2,000 lines of executable code.
 - **Tested**: Unit tests with 100% code coverage helps ensure correct operation of registrations, resolutions, and scopes.
 - **Testable**: Factory ensures your application's views and services are easily previewable and testable. 
 - **Free**: Factory is free and open source under the MIT License.

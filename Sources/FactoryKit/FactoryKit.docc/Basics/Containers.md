@@ -191,6 +191,20 @@ this will not behave correctly if the owners of 'Factory' introduce this conform
 
 Yeah. Me too. I know the developers of Swift mean well, but sometimes...
 
+## Decorators
+
+A container can also have a decorator. It's a closure that's handed every dependency the container resolves, which makes it a handy place for logging, analytics, or other cross-cutting configuration.
+```swift
+container.decorator { instance in
+    print("Resolved \(type(of: instance))")
+}
+```
+The closure receives the instance as `Any`, and it's called each time a dependency is resolved, including when Factory returns a previously cached instance.
+
+Pass `nil` to remove the decorator.
+
+Two things to keep in mind. A decorator defined on an individual factory takes precedence, and when one exists the container's decorator isn't called for that factory. And resetting the whole container, using `container.reset()` or `container.manager.reset()`, removes the decorator along with everything else.
+
 ## Resetting a Container
 
 Using `register` on a factory lets us change the state of the system. But what if we need to revert to the original behavior?
