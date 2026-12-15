@@ -408,8 +408,10 @@ public final nonisolated class ContainerManager: @unchecked Sendable {
         internal var defaultScope: Scope?
         /// Graph scope enabled
         internal var hasGraphScope: Bool = false
+        #if DEBUG
         /// Default promise triggers error flag
         internal var promiseTriggersError: Bool = FactoryContext.current.isDebug && !FactoryContext.current.isPreview
+        #endif
     }
 
 }
