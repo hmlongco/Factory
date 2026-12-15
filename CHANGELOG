@@ -2,7 +2,7 @@
 
 ### 3.7.0
 
-* Increase Factory minimum version to .iOS("15.2"), .tvOS("15.2") and .macOS("12.1") ? #394
+* Increase Factory minimum version to .iOS("15.2"), .tvOS("15.2") and .macOS("12.1") #394
 * Fix case where register could still obtain a stale cached instance on containers using defaultScope
 * Improves FactoryKey hash and lookup performance by 20%
 * Improves FactoryContext performance on instance resolution and when reading processInfo on launch

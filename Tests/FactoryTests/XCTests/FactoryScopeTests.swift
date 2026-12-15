@@ -409,6 +409,69 @@ final class FactoryScopeTests: XCTestCase {
         XCTAssertTrue(service1.id != service2.id)
     }
 
+    // MARK: - register invalidates defaultScope caches
+
+    func testRegisterInvalidatesDefaultScopeCache() {
+        let container = CachedContainer()
+        let service1 = container.defaultScopedService()
+        // proves the default scope really is caching
+        XCTAssertEqual(service1.id, container.defaultScopedService().id)
+        container.defaultScopedService.register { MyService() }
+        let service2 = container.defaultScopedService()
+        XCTAssertNotEqual(service1.id, service2.id)
+        // and the replacement is itself cached
+        XCTAssertEqual(service2.id, container.defaultScopedService().id)
+    }
+
+    func testRegisterInvalidatesDefaultScopeCacheWhenFactoryHasOptions() {
+        let container = CachedContainer()
+        let service1 = container.defaultScopedContextService()
+        XCTAssertEqual(service1.id, container.defaultScopedContextService().id)
+        container.defaultScopedContextService.register { MyService() }
+        let service2 = container.defaultScopedContextService()
+        XCTAssertNotEqual(service1.id, service2.id)
+        XCTAssertEqual(service2.id, container.defaultScopedContextService().id)
+    }
+
+    func testRegisterInvalidatesDefaultSingletonScopeCache() {
+        // singleton scope owns its cache (InternalScopeCaching), a different branch from manager.cache
+        addTeardownBlock { Scope.singleton.reset() }
+        let container = FirstSingletonContainer()
+        let service1 = container.myServiceType()
+        XCTAssertEqual(service1.id, container.myServiceType().id)
+        container.myServiceType.register { MyService() }
+        XCTAssertNotEqual(service1.id, container.myServiceType().id)
+    }
+
+    // MARK: - timeToLive as a modifier
+
+    func testFactoryDefinedTimeToLiveOverridesExternalValue() {
+        let container = TTLContainer()
+        container.ttlInFactory.timeToLive(0.01)
+        // building the factory again re-applies 60, so the 10 ms value is gone
+        let service1 = container.ttlInFactory()
+        Thread.sleep(forTimeInterval: 0.05)
+        XCTAssertEqual(service1.id, container.ttlInFactory().id)
+    }
+
+    func testOnceKeepsExternalTimeToLive() {
+        let container = TTLContainer()
+        container.ttlInFactoryOnce.timeToLive(0.01)
+        let service1 = container.ttlInFactoryOnce()
+        Thread.sleep(forTimeInterval: 0.05)
+        XCTAssertNotEqual(service1.id, container.ttlInFactoryOnce().id)
+    }
+
+    func testRegisterIgnoredAndCacheKeptWhenOnceDoesNotMatch() {
+        let container = TTLContainer()
+        // first access marks this key's options as once
+        let service1 = container.ttlInFactoryOnce()
+        // a Factory for the same key that was built without once() can't register over it
+        let plain = Factory<MyService>(container, key: "ttlInFactoryOnce") { MyService() }
+        plain.register { MyService() }
+        XCTAssertEqual(service1.id, container.ttlInFactoryOnce().id)
+    }
+
 }
 
 extension SharedContainer {
@@ -448,5 +511,26 @@ fileprivate final class CachedContainer: SharedContainer, AutoRegistering {
     }
     var uniqueService: Factory<MyService> {
         self { MyService() }.unique
+    }
+    /// No options at all: takes the "no options entry yet" branch in register(factory:).
+    var defaultScopedService: Factory<MyService> {
+        self { MyService() }
+    }
+    /// Has an options entry (an argument context that never matches) but no scope of its own:
+    /// takes the "options exist, scope is nil" branch.
+    var defaultScopedContextService: Factory<MyService> {
+        self { MyService() }
+            .onArg("factory.tests.never.set") { MyService() }
+    }
+}
+
+fileprivate final class TTLContainer: SharedContainer {
+    static let shared = TTLContainer()
+    let manager = ContainerManager()
+    var ttlInFactory: Factory<MyService> {
+        self { MyService() }.cached.timeToLive(60)
+    }
+    var ttlInFactoryOnce: Factory<MyService> {
+        self { MyService() }.cached.timeToLive(60).once()
     }
 }

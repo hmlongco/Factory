@@ -130,6 +130,60 @@ final class FactoryComponentTests: XCTestCase {
         XCTAssertFalse(outcome.factoryCalled)
     }
 
+    func testScopeTimestampOnlyStampedWhenTTLExists() {
+        let cache = Scope.Cache()
+        _ = Scope.cached.resolve(using: cache, key: CacheKey(key1), ttl: nil) { UUID() }
+        XCTAssertEqual(cache.value(forKey: CacheKey(key1))?.timestamp, 0)
+        _ = Scope.cached.resolve(using: cache, key: CacheKey(key2), ttl: 60) { UUID() }
+        XCTAssertGreaterThan(cache.value(forKey: CacheKey(key2))?.timestamp ?? 0, 0)
+    }
+
+    func testSharedScopeTimestampOnlyStampedWhenTTLExists() {
+        // same check for the WeakBox path in Scope.Shared.box
+        let cache = Scope.Cache()
+        let a = Scope.shared.resolve(using: cache, key: CacheKey(key1), ttl: nil) { MyService() }
+        let b = Scope.shared.resolve(using: cache, key: CacheKey(key2), ttl: 60) { MyService() }
+        XCTAssertEqual(cache.value(forKey: CacheKey(key1))?.timestamp, 0)
+        XCTAssertGreaterThan(cache.value(forKey: CacheKey(key2))?.timestamp ?? 0, 0)
+        withExtendedLifetime((a, b)) {}
+    }
+
+    func testScopeTTLHitRestartsClock() {
+        let cache = Scope.Cache()
+        let key = CacheKey(key1)
+        _ = Scope.cached.resolve(using: cache, key: key, ttl: 60) { UUID() }
+        let stamped = cache.value(forKey: key)?.timestamp ?? 0
+        Thread.sleep(forTimeInterval: 0.02)
+        let (_, instantiated) = Scope.cached.resolve(using: cache, key: key, ttl: 60) { UUID() }
+        XCTAssertFalse(instantiated)
+        XCTAssertGreaterThan(cache.value(forKey: key)?.timestamp ?? 0, stamped)
+    }
+
+    func testScopeTTLExpiresAndRestamps() {
+        let cache = Scope.Cache()
+        let key = CacheKey(key1)
+        let first = Scope.cached.resolve(using: cache, key: key, ttl: 0.01) { UUID() }
+        Thread.sleep(forTimeInterval: 0.05)
+        let second = Scope.cached.resolve(using: cache, key: key, ttl: 0.01) { UUID() }
+        XCTAssertTrue(second.1)
+        XCTAssertNotEqual(first.0, second.0)
+        XCTAssertGreaterThan(cache.value(forKey: key)?.timestamp ?? 0, 0)
+    }
+
+    /// Documents 3.7.0 behavior: an entry cached before any TTL existed carries timestamp 0, so the
+    /// first resolution that supplies a TTL treats it as expired and rebuilds it once.
+    func testScopeCachedWithoutTTLRebuildsOnceWhenTTLAdded() {
+        let cache = Scope.Cache()
+        let key = CacheKey(key1)
+        let first = Scope.cached.resolve(using: cache, key: key, ttl: nil) { UUID() }
+        let second = Scope.cached.resolve(using: cache, key: key, ttl: 60) { UUID() }
+        XCTAssertTrue(second.1)
+        XCTAssertNotEqual(first.0, second.0)
+        let third = Scope.cached.resolve(using: cache, key: key, ttl: 60) { UUID() }
+        XCTAssertFalse(third.1)
+        XCTAssertEqual(second.0, third.0)
+    }
+
     func testFactoryKey() {
         // All should match
         XCTAssertEqual(key1, key1)
