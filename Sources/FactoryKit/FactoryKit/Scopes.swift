@@ -88,9 +88,12 @@ public class Scope: @unchecked Sendable {
             }
             let instance = factory()
             if let box = box(instance) {
-                cache.set(value: box, forKey: key)
-                if ttl != nil {
-                    cache.set(timestamp: Date().timeIntervalSinceReferenceDate, forKey: key)
+                if ttl == nil {
+                    cache.set(value: box, forKey: key)
+                } else {
+                    var stampedBox = box
+                    stampedBox.timestamp = Date().timeIntervalSinceReferenceDate
+                    cache.set(value: stampedBox, forKey: key)
                 }
             }
             return (instance, true)
@@ -269,7 +272,11 @@ extension Scope {
             lock.withWriteLock { cache[key]?.timestamp = timestamp }
         }
         @inlinable @inline(__always) func removeValue(forKey key: FactoryKey) {
-            lock.withWriteLock { cache = cache.filter { $0.key.key != key } }
+            lock.withWriteLock {
+                for cacheKey in cache.keys.filter({ $0.key == key }) {
+                    cache.removeValue(forKey: cacheKey)
+                }
+            }
         }
         internal func reset(scopeID: UUID) {
             lock.withWriteLock { cache = cache.filter { $1.scopeID != scopeID } }
