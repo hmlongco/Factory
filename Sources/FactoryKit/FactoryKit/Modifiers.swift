@@ -154,8 +154,6 @@ extension FactoryModifying {
     /// }
     /// ```
     /// As shown, decorator can come in handy when you need to perform some operation or manipulation after the fact.
-    ///
-    /// Note that Factory-specific decorators override the global decorator for the container, if any.
     @discardableResult
     public func decorator(_ decorator: @escaping @Sendable (_ instance: T) -> Void) -> Self {
         registration.register(decorator: { (instance, _) in decorator(instance) })
@@ -179,8 +177,6 @@ extension FactoryModifying {
     /// }
     /// ```
     /// As shown, decorator can come in handy when you need to perform some operation or manipulation after the fact.
-    ///
-    /// Note that Factory-specific decorators override the global decorator for the container, if any.
     @discardableResult
     public func decorator(_ decorator: @escaping @Sendable (_ instance: T, _ instantiated: Bool) -> Void) -> Self {
         registration.register(decorator: decorator)

@@ -203,7 +203,7 @@ The closure receives the instance as `Any`, and it's called each time a dependen
 
 Pass `nil` to remove the decorator.
 
-Two things to keep in mind. A decorator defined on an individual factory takes precedence, and when one exists the container's decorator isn't called for that factory. And resetting the whole container, using `container.reset()` or `container.manager.reset()`, removes the decorator along with everything else.
+Note that resetting the whole container using `container.reset()` or `container.manager.reset()` removes the decorator along with everything else.
 
 ## Resetting a Container
 

@@ -173,9 +173,9 @@ public nonisolated struct FactoryRegistration<P,T> {
 
         if let decorator = options?.decorator as? (T, Bool) -> Void {
             decorator(instance, instantiated)
-        } else {
-            decorator?(instance)
         }
+
+        decorator?(instance)
 
         return instance
     }

@@ -257,9 +257,7 @@ extension ManagedContainer {
         #endif
         }
     }
-    /// Defines a decorator for the container.
-    ///
-    /// This decorator will see every dependency resolved by this container, unless overridden for a specific Factory.
+    /// Defines a decorator for the container. This decorator will see every dependency resolved by this container.
     public func decorator(_ decorator: ((Any) -> ())?) {
         manager.lock.withLock {
             manager.state.defaultDecorator = decorator
