@@ -255,7 +255,9 @@ extension Scope {
 
 extension Scope {
     /// Internal class that manages scope caching for containers and scopes.
-    internal final class Cache {
+    ///
+    /// Class is @unchecked Sendable as all mutable state (`cache` and `resolutionLocks`) is only accessed under `lock`.
+    internal final class Cache: @unchecked Sendable {
         typealias CacheMap = [CacheKey:AnyBox]
         // locals
         var cache: CacheMap
