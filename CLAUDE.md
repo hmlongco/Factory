@@ -1,6 +1,6 @@
 # Factory
 
-A modern, container-based dependency injection system for Swift and SwiftUI. Compile-time safe, lightweight (~1k lines), zero-codegen.
+A modern, container-based dependency injection system for Swift and SwiftUI. Compile-time safe, lightweight (under 2k lines of code), zero-codegen.
 
 This file is the quick orientation. For deep guidance on Factory APIs and idioms, invoke the `factory-dependency-injection` skill in `.claude/skills/factory-dependency-injection/SKILL.md`.
 
@@ -13,16 +13,19 @@ The skill is the in-depth reference. It condenses the DocC catalog and covers: d
   - `Containers.swift` — `Container`, `SharedContainer`, `ManagedContainer`, `ContainerManager`, `AutoRegistering`
   - `Injections.swift` — `@Injected`, `@LazyInjected`, `@WeakLazyInjected`, `@DynamicInjected`, `@InjectedObject`, `@InjectedObservable`, `@InjectedContainer`, `@InjectedType`
   - `Scopes.swift` — `.unique`, `.cached`, `.shared`, `.singleton`, `.graph`, custom scopes
-  - `Modifiers.swift` — `FactoryModifying`, scope/decorator/context/once/reset/preview
+  - `Modifiers.swift` — `FactoryModifying`, scope/timeToLive/decorator/context/once/reset/preview/defaultRegistrationWarning
   - `Contexts.swift` — `FactoryContextType` (`.preview`, `.test`, `.debug`, `.simulator`, `.device`, `.arg`, `.args`)
   - `Dependency.swift` — global `dependency(\.keyPath)` / `dependency(\.keyPath, parameter:)`
   - `Resolver.swift` — opt-in typed `Resolving` mode (register/resolve by `T.Type`)
+  - `Scenes.swift` — SwiftUI only: `withContainer` view modifiers and the `container` environment value for per-scene containers
   - `Registrations.swift`, `Key.swift`, `Locking.swift`, `Globals.swift` — internals
 - `Sources/FactoryKit/FactoryKit.docc/` — full DocC catalog (Basics, Advanced, Development, Additional). Source of truth for usage docs.
 - `Sources/FactoryTesting/ContainerTrait.swift` — Swift Testing `.container` trait + `ContainerTrait<C>` for parallel-safe tests.
 - `Tests/` — XCTest and Swift Testing suites (see for canonical usage examples).
-- `FactoryDemo/` — sample iOS app exercising the API.
-- `Package.swift` — Swift 6 language mode, strict concurrency, products `FactoryKit` and `FactoryTesting`.
+- `FactoryDemo/`, `FactorySimpleDemo/` — sample iOS apps exercising the API.
+- `Scripts/` — `docs.sh` (static DocC generation into `docs/`) and `copy.swift` (copies the FactoryKit sources into `Sources/Factory/Factory`).
+- `CHANGELOG` — per-version notes (no `.md` extension). Update it when behavior changes.
+- `Package.swift` — Swift 6 language mode, strict concurrency, products `FactoryKit`, `FactoryKitDynamic` (the same target as a dynamic library) and `FactoryTesting`. Minimum platforms: iOS/tvOS/Catalyst 15.2, macOS 12.1, watchOS 9, visionOS 1.
 
 ## Core mental model
 
@@ -75,6 +78,17 @@ self { MyService() }.shared    // weakly cached on the container
 self { MyService() }.singleton // global, container-independent
 self { MyService() }.graph     // cached for one resolution cycle
 self { MyService() }.scope(.session)  // custom scope
+```
+
+Time to live and decorators (both are Factory modifiers, so the "factory wins" rule applies):
+
+```swift
+self { Session() }.cached.timeToLive(60)   // expires lazily on the next resolve; a cache hit restarts the clock
+self { Cache() }.decorator { $0.configure() }                        // runs on every resolution, cached or not
+self { Cache() }.decorator { instance, instantiated in ... }         // instantiated == false on a cache hit
+self { Analytics() }.defaultRegistrationWarning(in: .preview, .test) // logs if the default is still in use
+container.decorator { instance, instantiated in ... }                // one per container, runs after the Factory's own
+container.decorator(nil)                                             // removes it
 ```
 
 Parameters require `ParameterFactory` (no property-wrapper form):
@@ -162,6 +176,8 @@ Singletons survive container reset because they're global. Reset them explicitly
 Scope.singleton.reset()
 Container.shared.someSingletonFactory.reset()
 ```
+
+`Scope.singleton` is also `@TaskLocal`, and the `.container` trait gives each test a clone of it, so Swift Testing tests don't need the manual reset. XCTest does.
 
 ## Things to know when writing code in this repo
 

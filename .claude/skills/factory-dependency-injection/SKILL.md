@@ -1,6 +1,6 @@
 ---
 name: factory-dependency-injection
-description: In-depth guide to Factory, a container-based dependency injection system for Swift and SwiftUI. Use this skill any time the user is writing, reading, refactoring, debugging, or testing Swift code that uses Factory, FactoryKit, or FactoryTesting — including registrations on Container, the `@Injected`/`@LazyInjected`/`@WeakLazyInjected`/`@DynamicInjected`/`@InjectedObject`/`@InjectedObservable`/`@InjectedContainer`/`@InjectedType` property wrappers, `Factory<T>` and `ParameterFactory<P, T>`, scopes (`.unique`, `.cached`, `.shared`, `.singleton`, `.graph`), context modifiers (`.onTest`, `.onPreview`, `.onDebug`, `.onArg`, `.onSimulator`, `.onDevice`), the global `dependency(\.path)` functions, `AutoRegistering`, custom containers, the `.container` Swift Testing trait, and cross-module wiring with `promised()`. Trigger when you see `Factory<`, `Container.shared`, `extension Container`, `@Injected(\.`, `import FactoryKit`, or when the user mentions "Factory DI", "FactoryKit", or compares against Resolver, Swinject, or Needle.
+description: In-depth guide to Factory, a container-based dependency injection system for Swift and SwiftUI. Use this skill any time the user is writing, reading, refactoring, debugging, or testing Swift code that uses Factory, FactoryKit, or FactoryTesting — including registrations on Container, the `@Injected`/`@LazyInjected`/`@WeakLazyInjected`/`@DynamicInjected`/`@InjectedObject`/`@InjectedObservable`/`@InjectedContainer`/`@InjectedType` property wrappers, `Factory<T>` and `ParameterFactory<P, T>`, scopes (`.unique`, `.cached`, `.shared`, `.singleton`, `.graph`), context modifiers (`.onTest`, `.onPreview`, `.onDebug`, `.onArg`, `.onSimulator`, `.onDevice`), the global `dependency(\.path)` functions, `.timeToLive`, `.decorator`, `.defaultRegistrationWarning`, per-scene containers with `withContainer`, `AutoRegistering`, custom containers, the `.container` Swift Testing trait, and cross-module wiring with `promised()`. Trigger when you see `Factory<`, `Container.shared`, `extension Container`, `@Injected(\.`, `import FactoryKit`, or when the user mentions "Factory DI", "FactoryKit", or compares against Resolver, Swinject, or Needle.
 ---
 
 # Factory
@@ -210,7 +210,7 @@ Apply with modifier syntax:
 ```swift
 self { MyService() }.cached
 self { MyService() }.singleton
-self { Reachability() }.shared.decorator { print("created \($0)") }
+self { Reachability() }.shared.decorator { print("resolved \($0)") }   // runs on every resolve, not just creation
 ```
 
 ### `.graph` — single-resolution-cycle caching
@@ -256,7 +256,11 @@ func logout() {
 self { AuthSession() }.scope(.session).timeToLive(60 * 20)   // 20 min
 ```
 
-The cached value is discarded on the next resolve after the TTL expires. A successful resolve before expiry refreshes the timestamp.
+The cached value is discarded on the next resolve after the TTL expires. A successful resolve before expiry refreshes the timestamp. Expiry is lazy, so nothing happens until the factory is resolved again. It only means something on a scope that caches; `.unique` has nothing to expire.
+
+`timeToLive` is a modifier like any other, so the Factory definition wins. An external `Container.shared.session.timeToLive(5)` is overwritten the next time the property is read, unless the definition ends with `.once()`.
+
+The timestamp is only recorded when a TTL exists. An instance cached before any TTL was set carries no timestamp, so the first resolve that supplies one treats it as expired and rebuilds it once.
 
 ### Default scope per container
 
@@ -272,6 +276,7 @@ extension Container: @retroactive AutoRegistering {
 
 - Singletons survive `Container.shared.reset()` because they're global.
 - `.register { ... }` on a singleton normally clears its cache. Inside an `autoRegister` block this clearing is suppressed (otherwise multi-container apps would defeat the singleton).
+- `.register` also clears the cache of a factory whose scope comes from the container's `defaultScope`, whether or not the factory has any options of its own. Before 3.7.0 that case could return a stale instance after registering.
 - For test isolation under Swift Testing, the `.container` trait wraps `Scope.$singleton.withValue(Scope.singleton.clone())` so singletons are isolated per test.
 
 ## Containers
@@ -465,6 +470,15 @@ theme
     .onArg("dark")  { DarkTheme()  }
 ```
 
+### Warn when a default is still in use
+
+```swift
+self { DefaultAnalytics() }
+    .defaultRegistrationWarning(in: .preview, .test)
+```
+
+If the default registration is what actually resolves in one of the listed contexts, Factory logs `FACTORY: Default registration warning for Container.analytics<DefaultAnalytics>`. Use it to catch a test or preview that forgot to register a mock. It is a warning, not an error, and the message goes through the DEBUG-only logger.
+
 ## SwiftUI
 
 ### View models
@@ -547,6 +561,33 @@ extension Container {
     }
 }
 ```
+
+### Per-scene containers (`withContainer`)
+
+`Container.shared` is not scene aware. On iPad or the Mac, every window resolves through the same container and shares the same caches. To give each scene its own container, create it in the scene root (not the `App`) and publish it with `.withContainer`:
+
+```swift
+struct SceneRoot: View {
+    @State private var sceneContainer = Container()
+    var body: some View {
+        ContentView().withContainer(sceneContainer)
+    }
+}
+```
+
+Only `@InjectedObject` and `@InjectedObservable` read it. They resolve on first access, so they see the scene container. `@Injected`, `@LazyInjected`, `@WeakLazyInjected`, `@DynamicInjected` and a bare `Container.shared.x()` always use `Container.shared`. Read the scene container itself with `@InjectedContainer` (or `@Environment(\.container)` for the default `Container`), but not in `init`, where the environment isn't installed and you silently get the shared one.
+
+Hand the container to view models and resolve from it. Inside a factory definition use `self.network()`, never `Container.shared.network()`:
+
+```swift
+extension Container {
+    @MainActor var contentViewModel: Factory<ContentViewModel> { self { ContentViewModel(container: self) } }
+}
+```
+
+`withContainer` also registers, which is what previews use. Variants: `withContainer(container)`, `withContainer { $0.x.register { ... } }`, `withContainer(\.x) { Mock() }`, and the custom-container forms `withContainer(MyContainer.self) { ... }` and `withContainer(\MyContainer.x) { ... }`. With no scene root it registers on `Container.shared`, so for an isolated preview apply it *inside* `.environment(\.container, Container())`. Flip the order and it registers on the shared container while your isolated one goes unused.
+
+It is a view modifier, so it runs after the view is built. Anything resolved in `init` (`@Injected`, a `@State` view model) has already captured the live dependency and the registration is too late. Register before building the view, or move to `@InjectedObservable`/`@InjectedObject`. Scopes behave as you'd expect: `.cached` and `.shared` are per scene, `.singleton` is shared by every scene.
 
 ## Testing
 
@@ -833,13 +874,23 @@ self { Service() }
     .decorator { (instance, isNew) in if isNew { logger.log(instance) } }
 ```
 
-Container-wide decorator (sees every dep resolved by the container):
+Container-wide decorator (sees every dep resolved by the container). It has the same two forms:
 
 ```swift
 Container.shared.decorator { resolved in print("resolved: \(type(of: resolved))") }
+
+Container.shared.decorator { resolved, instantiated in
+    if instantiated { print("created: \(type(of: resolved))") }   // false on a cache hit
+}
+
+Container.shared.decorator(nil)   // remove it
 ```
 
-As of 3.1, the container-wide decorator behaves like the default scope: it's the default, and a factory-level `.decorator { ... }` overrides it for that factory rather than running in addition to it.
+The instance arrives as `Any`. A container has one decorator, so setting a new one replaces the old one.
+
+The container decorator does not stand in for a factory decorator, and a factory decorator does not override it. When both exist, both run on each resolution, the factory's first and the container's second, after resolution has finished and the locks are released. (Before 3.7.0 a factory-level decorator replaced the container-wide one for that factory. That is no longer true.)
+
+A factory also holds only one decorator. The Factory wins, so an external `.decorator { }` is replaced the next time the property is read unless the definition has no decorator of its own or ends in `.once()`.
 
 ## Resolver mode (typed registration, deprecated)
 
@@ -870,6 +921,8 @@ When debugging Factory code, walk this list:
 - `ParameterFactory` cached but parameter ignored? Default scope behavior caches the first resolved value. Add `.scopeOnParameters` (P must be `Hashable`).
 - Cross-module wire missing in production? Prefer `promised()` over `fatalError()` factories — degrades gracefully.
 - Optional `@Injected(\.x)` for a `Factory<T?>`? Works directly — there's no `@OptionalInjected`. Just spell the property type as `T?` (or let inference handle it).
+- `withContainer` registration ignored in a preview? Check that it sits inside the view that sets `\.container`, and that the view doesn't resolve its dependencies in `init` (`@Injected`, a `@State` view model).
+- Decorator not firing as expected? It runs on cache hits too (check the `instantiated` flag), the factory's runs before the container's, and there is one decorator per factory and one per container.
 - Reaching for a `@Dependency` macro from the README? It isn't in this package build. Use `@Injected` or `dependency(\.x)`.
 
 ## Where each topic is documented in the package
@@ -887,7 +940,10 @@ When debugging Factory code, walk this list:
 | Contexts | `Development/Contexts.md` |
 | Resolution trace + debugging | `Development/Debugging.md` |
 | Resolution cycles + graph scope | `Development/Chains.md`, `Advanced/Cycle.md` |
-| Modifier ordering, `.once()` | `Advanced/Modifiers.md` |
+| Modifier ordering, `.once()`, decorators, time to live | `Advanced/Modifiers.md` |
+| Container-wide decorators | `Basics/Containers.md` |
+| Per-scene containers, `withContainer` | `Advanced/Scenes.md` |
+| Actors and `@MainActor` factories | `Advanced/Actors.md` |
 | Multi-module wiring | `Advanced/Modules.md` |
 | Optionals + `promised()` | `Advanced/Optionals.md` |
 | Functional injection | `Advanced/Functional.md` |
