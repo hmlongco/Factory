@@ -1,5 +1,9 @@
 # Factory Changelog
 
+### 3.7.1
+
+* Fix github workflow build issue with sendable cache
+
 ### 3.7.0
 
 * Increased Factory minimum version to .iOS("15.2"), .tvOS("15.2") and .macOS("12.1") #394
